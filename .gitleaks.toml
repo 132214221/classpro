@@ -1,0 +1,18 @@
+title = "classpro gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow test dummy tokens and self-hosted vendor/report artifacts"
+paths = [
+  '''^\.env\.example$''',
+  '''^tests/''',
+  '''^reports/''',
+  '''^frontend/assets/vendor/''',
+  '''^node_modules/''',
+  '''^dist/''',
+]
+regexes = [
+  '''TEST_API_KEY|DUMMY_TOKEN|FAKE_SECRET|EXAMPLE_PASSWORD|rls_test_only_pw|verify_only_pw''',
+]

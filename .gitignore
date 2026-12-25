@@ -1,0 +1,28 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+tmp/
+.DS_Store
+
+# Environment secrets (never commit real credentials)
+.env
+.env.local
+.env.*.local
+
+# Raw school course workbooks (keep outside repository; import into database instead)
+*.xlsx
+!tests/fixtures/*.xlsx
+
+# Supabase local temp/runtime state
+supabase/.branches/
+supabase/.temp/
+supabase/.env
+backend/supabase/.branches/
+backend/supabase/.temp/
+backend/supabase/.env
+
+# Local generated catalog staging artifacts (if generated locally)
+database/generated/
