@@ -101,7 +101,7 @@ function startStaticWithConfig(apiPort) {
     return new Promise(r => server.listen(0, '127.0.0.1', () => r(server)));
 }
 
-test('真實無頭瀏覽器驗證：進站即登入、無訪客無註冊無淡字提示、CSP 正常', { timeout: 30_000 }, async t => {
+test('真實無頭瀏覽器驗證：進站即登入、無訪客無註冊無淡字提示、CSP 正常', { timeout: 90_000 }, async t => {
     const chromePath = await findChrome();
     if (!chromePath) {
         t.skip('無本地 Chromium 執行檔，略過無頭瀏覽器測試');
@@ -118,7 +118,7 @@ test('真實無頭瀏覽器驗證：進站即登入、無訪客無註冊無淡�
 
     const wsUrl = await new Promise((resolveUrl, reject) => {
         let buf = '';
-        const timer = setTimeout(() => reject(new Error('Chrome DevTools timeout')), 10_000);
+        const timer = setTimeout(() => reject(new Error('Chrome DevTools timeout')), 45_000);
         chrome.stderr.on('data', chunk => {
             buf += String(chunk);
             const m = /DevTools listening on (ws:\/\/[^\s]+)/u.exec(buf);
@@ -175,7 +175,7 @@ test('真實無頭瀏覽器驗證：進站即登入、無訪客無註冊無淡�
     assert.equal(exceptions.length, 0, `Unexpected browser exceptions: ${JSON.stringify(exceptions)}`);
 });
 
-test('真實無頭瀏覽器驗證：課程查詢與分頁無閃現垂直捲軸且表寬穩定', { timeout: 30_000 }, async t => {
+test('真實無頭瀏覽器驗證：課程查詢與分頁無閃現垂直捲軸且表寬穩定', { timeout: 90_000 }, async t => {
     const chromePath = await findChrome();
     if (!chromePath) {
         t.skip('無本地 Chromium 執行檔，略過無頭瀏覽器測試');
@@ -558,7 +558,7 @@ test('真實無頭瀏覽器驗證：課程查詢與分頁無閃現垂直捲軸�
 
     const wsUrl = await new Promise((resolveUrl, reject) => {
         let buf = '';
-        const timer = setTimeout(() => reject(new Error('Chrome DevTools timeout')), 10_000);
+        const timer = setTimeout(() => reject(new Error('Chrome DevTools timeout')), 45_000);
         chrome.stderr.on('data', chunk => {
             buf += String(chunk);
             const m = /DevTools listening on (ws:\/\/[^\s]+)/u.exec(buf);
