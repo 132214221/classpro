@@ -43,6 +43,7 @@ jobs:
             const r = require("./reports/source-code-scan/semgrep-report.json");
             const hits = (r.results || []).filter(x => ["WARNING","ERROR","MEDIUM","HIGH","CRITICAL"].includes(String(x.extra?.severity || "").toUpperCase()));
             console.log("Semgrep findings >= WARNING/Medium:", hits.length);
+            for (const h of hits) console.log("HIT", h.path + ":" + h.start.line, "|", h.extra.severity, "|", h.check_id);
             if (hits.length > 0) process.exit(1);
           '
       - uses: actions/upload-artifact@v4
@@ -101,7 +102,8 @@ jobs:
           SERVER_PID=$!
           trap "kill $SERVER_PID || true" EXIT
           sleep 2
-          docker run --rm --user "$(id -u):$(id -g)" --network host -v "$PWD/reports/vulnerability-scan:/zap/wrk:rw" \
+          chmod 777 reports/vulnerability-scan
+          docker run --rm --network host -v "$PWD/reports/vulnerability-scan:/zap/wrk:rw" \
             ghcr.io/zaproxy/zaproxy:stable zap-baseline.py \
             -t http://127.0.0.1:8765/index.html \
             -J zap-report.json -r zap-report.html || true
