@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { access, lstat, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { access, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import test, { after } from 'node:test';
@@ -116,10 +116,9 @@ async function startStaticWithConfig(apiPort) {
         const prefix = base.endsWith(sep) ? base : base + sep;
         if (!full.startsWith(prefix)) { res.writeHead(403); res.end(); return; }
         try {
-            const st = await lstat(full);
-            if (st.isDirectory()) { res.writeHead(404); res.end(); return; }
+            const body = await readFile(full);
             res.writeHead(200, { 'Content-Type': types[extname(full)] || 'application/octet-stream' });
-            res.end(await readFile(full));
+            res.end(body);
         } catch {
             res.writeHead(404);
             res.end();

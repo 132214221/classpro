@@ -36,7 +36,7 @@ jobs:
       - name: Run Semgrep with strict failure on Medium+
         run: |
           mkdir -p reports/source-code-scan
-          semgrep scan --config p/javascript --config p/typescript --config p/security-audit --config .semgrep.yml \
+          semgrep scan --config p/javascript --config p/typescript --config p/security-audit --config p/owasp-top-ten --config .semgrep.yml \
             --exclude frontend/public/assets/vendor --exclude reports --exclude dist --exclude node_modules \
             --json -o reports/source-code-scan/semgrep-report.json .
           node -e '

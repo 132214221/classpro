@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { lstat, readFile } from 'node:fs/promises';
-import { dirname, extname, join, resolve, sep } from 'node:path';
+import { readdir, readFile } from 'node:fs/promises';
+import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -42,42 +42,54 @@ function safeHeaders(ext) {
     };
 }
 
-export function startPreviewServer(directory = serveDir, listenPort = port) {
-    const base = resolve(directory);
-    const server = createServer(async (req, res) => {
+/**
+ * 啟動時一次讀入發佈目錄，之後只用網址查表：請求內容不會拿去組檔案路徑，
+ * 也沒有「先檢查、再讀取」的時間差。符號連結不收錄。
+ */
+async function loadFiles(base) {
+    const files = new Map();
+    for (const entry of await readdir(base, { withFileTypes: true, recursive: true })) {
+        if (!entry.isFile()) continue;
+        const full = join(entry.parentPath, entry.name);
+        files.set(`/${relative(base, full).split(sep).join('/')}`, await readFile(full));
+    }
+    return files;
+}
+
+function sendText(res, status, message, extra = {}) {
+    res.writeHead(status, {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'no-store',
+        ...extra,
+    });
+    res.end(message);
+}
+
+function requestPath(url) {
+    try {
+        const path = decodeURIComponent((url || '/').split('?')[0]);
+        return path === '/' ? '/index.html' : path;
+    } catch {
+        return '';
+    }
+}
+
+export async function startPreviewServer(directory = serveDir, listenPort = port) {
+    const files = await loadFiles(resolve(directory));
+    const server = createServer((req, res) => {
         if (!['GET', 'HEAD'].includes(req.method || '')) {
-            res.writeHead(405, { Allow: 'GET, HEAD', 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff' });
-            res.end();
+            sendText(res, 405, '', { Allow: 'GET, HEAD' });
             return;
         }
-        const rawPath = decodeURIComponent((req.url || '/').split('?')[0]);
-        const rel = rawPath === '/' ? 'index.html' : rawPath.replace(/^\/+/u, '');
-        const full = resolve(base, rel);
-        const prefix = base.endsWith(sep) ? base : base + sep;
-        if (!full.startsWith(prefix) && full !== base) {
-            res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff' });
-            res.end('Forbidden');
+        const path = requestPath(req.url);
+        const data = files.get(path);
+        if (data === undefined) {
+            sendText(res, 404, 'Not found');
             return;
         }
-        try {
-            const info = await lstat(full);
-            if (info.isSymbolicLink() || info.isDirectory()) {
-                res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' });
-                res.end('Not found');
-                return;
-            }
-            const data = await readFile(full);
-            res.writeHead(200, safeHeaders(extname(full).toLowerCase()));
-            res.end(req.method === 'HEAD' ? undefined : data);
-        } catch (error) {
-            const isMissing = error?.code === 'ENOENT' || error?.code === 'ENOTDIR';
-            res.writeHead(isMissing ? 404 : 500, {
-                'Content-Type': 'text/plain; charset=utf-8',
-                'X-Content-Type-Options': 'nosniff',
-                'Cache-Control': 'no-store',
-            });
-            res.end(isMissing ? 'Not found' : 'Internal server error');
-        }
+        res.writeHead(200, safeHeaders(extname(path).toLowerCase()));
+        res.end(req.method === 'HEAD' ? undefined : data);
     });
     return new Promise((resolveServer, rejectServer) => {
         server.once('error', rejectServer);
