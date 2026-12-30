@@ -10,7 +10,7 @@ rules:
     severity: ERROR
     paths:
       include:
-        - frontend/js/
+        - frontend/src/
 
   - id: classpro-no-service-role-in-frontend
     pattern-regex: "service_role"
@@ -21,7 +21,7 @@ rules:
       include:
         - frontend/
       exclude:
-        - frontend/assets/vendor/
+        - frontend/public/assets/vendor/
 
   - id: classpro-no-dynamic-eval
     patterns:
@@ -34,4 +34,13 @@ rules:
     severity: ERROR
     paths:
       exclude:
-        - frontend/assets/vendor/
+        - frontend/public/assets/vendor/
+
+  - id: classpro-no-v-html
+    pattern-regex: "v-html"
+    message: "禁止在 Vue 樣板使用 v-html，請改用文字插值 {{ }}。"
+    languages: [generic]
+    severity: ERROR
+    paths:
+      include:
+        - "*.vue"

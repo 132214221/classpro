@@ -12,26 +12,24 @@ flowchart LR
 ```
 
 ### Presentation Layer (`frontend/`)
-- **Core (`frontend/js/core/`)**：
-  - `i18n.mjs`：繁體中文／English 雙語字典、`courseTitleForLang`、`courseTypeLabel`、`<template>` 遞迴翻譯 `applyStaticI18n` 與語言變更訂閱機制。
-  - `course-schema.mjs` & `catalog-validator.mjs`：課程 32 欄結構定義與節次／週次／匯入驗證。
-  - `dom.mjs`：純安全 DOM API（禁用 `innerHTML`）、SheetJS 按需延遲載入、跨站表單 CSRF Nonce 管理。
-  - `schedule-logic.mjs`、`timetable-image.mjs`、`timetable-share.mjs`：週課表矩陣、衝堂偵測、9/25 學分上下限檢查 `evaluateSemesterCreditLimit`、Canvas 高解析 PNG 課表出圖（支援色塊與底部「課程筆記」區塊）、`.classpro.json` 分享代碼序列化與安全解析。
-  - `xls-export.mjs` & `ics-export.mjs`：32 欄 Excel 匯出（含 `=+-@` 公式前綴防禦及「課表筆記」分頁）與行事曆匯出（附註筆記）。
-  - `app-shell.mjs`：路由守衛（未登入強制顯示登入頁）、Header 身分列與統一錯誤處理。
-- **Services (`frontend/js/services/`)**：
-  - `auth-service.mjs` & `api-client.mjs`：一次性圖形驗證碼取得、帳密驗證登入、變更密碼與統一 HTTP 例外封裝 `ApiError`。
-  - `catalog-cache-db.mjs` & `catalog-service.mjs`：IndexedDB 本地持久化快取、最新學期精簡包 (`includeLatestBundle=1`)、4 併發背景預載其餘學期與請求去重。
-  - `student-service.mjs` & `admin-service.mjs`：收藏、課表（含色塊／筆記 `PATCH` 與分享 `POST /timetables/import`）、畢業進度、管理員精簡目錄 (`/admin/courses/compact`)、單筆明細與試算表／CSV 解析。
-- **Student Views (`frontend/js/student/`)**：
-  - `course-search-view.mjs`：本地零網路延遲即時搜尋（11 條件＋排序＋分頁＋晶片移除＋無衝堂篩選＋詳情視窗與即時語言重繪）。
-  - `schedule-view.mjs`：多方案預排課表、自訂 8 種色塊與筆記編輯、超修 (`>25`) 標籤、PNG／JSON 分享匯入匯出、XLS／ICS／列印。
-  - `credits-view.mjs` & `favorites-view.mjs`：正式歷年修課與畢業學分估算（勾選預排模擬時同步顯示 `<9` 與 `>25` 學分提醒，SVG 進度條僅初始動畫一次）。
-- **Admin Views (`frontend/js/admin/`)**：
-  - `admin-shell-view.mjs`：管理後台分頁控制與背景預載學生／門檻／稽核資料。
-  - `admin-courses-view.mjs`：全目錄精簡索引本地即時搜尋／分頁、編輯時載入完整明細、32 欄試算表匯入預覽與原子提交。
-  - `admin-academic-view.mjs`：學生帳號配發、多條件學生即時搜尋（關鍵字＋系所＋入學年＋狀態）、修課紀錄與 CSV 匯入、畢業門檻管理、使用者清單與稽核檢視。
-- **Styling (`frontend/css/`)**：外連樣式表 + `animations.css`（純 CSS 微動效、零 inline style、`html[lang="en"]` 版面寬度與字級調校、`prefers-reduced-motion` 無障礙支援）。
+Vue 3（Composition API、`<script setup>`）+ Vite。相依方向固定由上往下：畫面 → 狀態／流程 → 服務 → 純邏輯，下層不得引用上層。
+
+| 目錄 (`frontend/src/`) | 職責 | 代表檔案 |
+|---|---|---|
+| `views/` | 每個頁面的進入點 | `LoginView`、`SearchView`、`FavoritesView`、`ScheduleView`、`CreditsView`、`AdminView` |
+| `components/` | 可重複使用的畫面元件，依功能分資料夾 | `common/BaseDialog`、`common/TablePager`、`schedule/WeekGrid`、`admin/CourseEditorDialog` |
+| `composables/` | 畫面共用的流程邏輯 | `course-search`、`notice`（提示與例外處理）、`confirm`、`hash-route`、`admin-catalog` |
+| `stores/` | 跨頁面共用的響應式狀態與快取 | `session`、`catalog`、`planner`、`favorites`、`credits`、`admin` |
+| `services/` | 與後端、IndexedDB 溝通 | `api-client`（統一 `ApiError`）、`auth-service`、`catalog-service`、`student-service`、`admin-service` |
+| `core/` | 不依賴 DOM 的純邏輯，可單獨測試 | 衝堂與學分上下限、課表圖片／ICS／XLS、分享代碼解析、匯入驗證、學分試算 |
+| `i18n/` | 繁體中文／English 字典與 `t()` | `zh-Hant.js`、`en.js` |
+| `utils/` | 與業務無關的小工具 | 檔案下載、CSRF Token、試算表套件延遲載入 |
+| `styles/` | 外部 CSS（無 inline style） | `base`、`controls`、`schedule`、`admin`、`responsive`、`animations` |
+
+- **路由**：以網址 `#hash` 切換頁面（`composables/hash-route.js`）；未登入一律停在登入頁，管理員與學生看到不同功能。
+- **例外處理**：使用者操作一律透過 `composables/notice.js` 的 `run()` 執行；`401` 交由登入流程，其他錯誤顯示於頁面上方；對話框表單的錯誤顯示在表單內。
+- **安全**：只用樣板插值輸出文字（不使用 `v-html`）；建置後僅含預先編譯的元件，符合 `script-src 'self'` 的嚴格 CSP。
+- **建置**：`scripts/build-pages.mjs` 以 Vite 打包到 `dist/`，再寫入部署環境的公開設定 `js/config.js`。`frontend/public/` 內的檔案原樣複製（含 `_headers`、`404.html`、SheetJS）。
 
 ### Application Layer (`backend/supabase/functions/`)
 - 共用基礎模組位於 `_shared/`（`http.ts`、`validation.ts`、`auth.ts`、`rate-limit.ts`、`edge-runner.ts`、`supabase-adapter.ts` 支援 ES256/RS256 JWKS 本地驗簽、`graduation-calc.ts`、`conflict-check.ts`、`workbook-import.ts`）。

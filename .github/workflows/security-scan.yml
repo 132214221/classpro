@@ -37,7 +37,7 @@ jobs:
         run: |
           mkdir -p reports/source-code-scan
           semgrep scan --config p/javascript --config p/typescript --config p/security-audit --config .semgrep.yml \
-            --exclude frontend/assets/vendor --exclude reports --exclude dist --exclude node_modules \
+            --exclude frontend/public/assets/vendor --exclude reports --exclude dist --exclude node_modules \
             --json -o reports/source-code-scan/semgrep-report.json .
           node -e '
             const r = require("./reports/source-code-scan/semgrep-report.json");

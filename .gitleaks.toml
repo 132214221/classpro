@@ -9,7 +9,7 @@ paths = [
   '''^\.env\.example$''',
   '''^tests/''',
   '''^reports/''',
-  '''^frontend/assets/vendor/''',
+  '''^frontend/public/assets/vendor/''',
   '''^node_modules/''',
   '''^dist/''',
 ]

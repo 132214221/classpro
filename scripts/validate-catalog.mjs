@@ -1,9 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { pathToFileURL } from 'node:url';
-import { countBySemester } from '../frontend/js/core/course-schema.mjs';
-import { COURSE_XLS_TEMPLATE } from '../frontend/js/core/xls-template.mjs';
-import { publishedCourses, validateCatalogDocument } from '../frontend/js/core/catalog-validator.mjs';
+import { countBySemester } from '../frontend/src/core/course-schema.mjs';
+import { COURSE_XLS_TEMPLATE } from '../frontend/src/core/xls-template.mjs';
+import { publishedCourses, validateCatalogDocument } from '../frontend/src/core/catalog-validator.mjs';
 
 export function validateCatalogSnapshot(catalog, legacyCourses = []) {
     validateCatalogDocument(catalog);

@@ -1,202 +1,284 @@
-# 北護課程查詢系統（classpro v2）
+# 北護課程查詢系統（classpro）
 
-## 1. 專案名稱
-**北護課程查詢系統（NTUNHS Course Query & Graduation Credit Progress System）**
+國立臺北護理健康大學的課程查詢、預排課表與畢業學分估算系統。前端使用 **Vue 3 + Vite**，後端使用 **Supabase**（Edge Functions、Auth、PostgreSQL），支援繁體中文／English。
 
-## 2. 專案介紹
-本系統將原純靜態版「北護課程查詢」網站重構升級為完整的**三層式架構（Three-Tier Architecture）**全端專題系統，在**保留原本校務視覺風格、藍色系配色、排版與操作習慣**的前提下，整合 **Supabase Auth**（搭配一次性 SVG 圖形驗證碼）、**PostgreSQL 16 + Row Level Security (RLS)**、**Supabase Edge Functions**、**IndexedDB 零延遲快取引擎**、**繁體中文／English 雙語切換**與自動化資安檢測流水線，提供課程查詢、個人雲端課表（自訂色塊、個人筆記、PNG 圖片與 JSON 分享匯入匯出）、收藏課程、歷年正式修課紀錄檢視與後端畢業學分進度估算功能。
+## 目錄
+1. [功能](#1-功能)
+2. [系統架構圖](#2-系統架構圖)
+3. [程式分層與資料夾結構](#3-程式分層與資料夾結構)
+4. [使用技術](#4-使用技術)
+5. [資料庫](#5-資料庫)
+6. [角色與權限](#6-角色與權限)
+7. [本機執行](#7-本機執行)
+8. [部署說明](#8-部署說明)
+9. [測試](#9-測試)
+10. [資安檢測與掃描報告](#10-資安檢測與掃描報告)
+11. [團隊分工與 Git 協作流程](#11-團隊分工與-git-協作流程)
+12. [已知限制](#12-已知限制)
+13. [其他文件](#13-其他文件)
 
-## 3. 系統功能
-### 學生功能（Student，由校方／管理員配發帳號登入）
-- **安全登入與圖形驗證碼**：進入首頁即顯示登入畫面（不開放訪客瀏覽與自行註冊），由後端 `GET /auth-login/captcha` 核發一次性 SVG Data URI 圖形驗證碼（搭配 `public.auth_captchas` 雜湊防重放），支援旋轉重新整理動效與登入後「改密碼」。
-- **極速課程查詢**：
-  - 支援 11 項查詢條件（開課學期、科目名稱中英文模糊與 NFKC 全形查詢、系所代碼、課別、年級、星期、節次、班組、教室編號、科目編號、授課教師）。
-  - 登入即透過 `/courses/options?includeLatestBundle=1` 取得最新學期精簡包，並以併發背景預載其餘學期至記憶體與 `IndexedDB`（`catalog-cache-db.mjs`），跨次登入保留快取（隨 `catalogRevision` 自動更新），所有關鍵字搜尋、排序、篩選與分頁皆本地即時執行，無載入遮罩或「正在連線」閃爍。
-  - 支援條件晶片單一移除、已修過／衝堂標記、「只看可排（無衝堂）」篩選、詳情視窗（含人數、課表備註、中英文摘要與舊碼對照）與全結果完整 32 欄 `.xls` 匯出。
-- **收藏課程**（僅限學生）：依登入學生帳號儲存感興趣課程，最新學期課程可直接加入預排或取消收藏；點擊課程名稱可查看完整詳情。
-- **個人預排課表**（僅限學生）：
-  - 依學生帳號隔離儲存於資料庫（僅開放規劃最新開課學期課程，歷史學期課表唯讀檢視／匯出／刪除），支援多份課表建立／重新命名／刪除、7 日 × 14 節週課表（全學期與第 1–18 週切換）、課程清單切換與前後端雙重時段衝堂檢查。
-  - **學分上下限警示（9 / 25 學分）**：預排課表頁低於 9 學分不常駐干擾，僅於超過 25 學分時顯示精簡 `超修 (>25)` 標籤；至畢業學分模擬勾選預排課表時，同步顯示低於 9 學分或超過 25 學分提醒。
-  - **自訂色塊與課程筆記**：預設維持原課別配色（`default`），支援切換 8 種校務色票（`sky`、`indigo`、`teal`、`emerald`、`amber`、`rose`、`plum`、`slate`；衝堂仍優先紅色警示）及最多 200 字個人筆記，透過 `rpc_update_timetable_course_meta` 交易儲存。
-  - **分享匯入匯出與整張圖片匯出**：支援 `.classpro.json` 分享代碼複製／下載與匯入（驗證當期學期、還原色塊與筆記並排除關課／衝堂）；Canvas 繪製高解析 PNG 課表圖片（保留色塊，格內標註 `[1]` 徽章並於課表正下方「課程筆記」區塊依序列出完整註解）；完整 32 欄 `.xls` 匯出（自動附加「課表筆記」分頁）；`.ics` 行事曆匯出（筆記寫入 `DESCRIPTION`）與 A4 橫式列印。
-- **歷年修課與畢業學分進度估算**：
-  - 僅唯讀檢視校方／管理員維護之正式修課紀錄，依**系所＋入學年度**動態取得門檻（絕不寫死 128 學分），呈現進度卡片、SVG 組成圖表（進場僅播放一次）與各學期平均成績，並支援「計入目前預排課表模擬進度」試算。
-- **多語言切換（繁體中文 / English）**：頁首支援隨時切換中／英文介面，登入前、學生端、管理員端與課表圖片／匯出皆即時同步切換並保存於 `localStorage`。
+## 1. 功能
 
-### 管理員後台（Admin）
-- **課程管理**：透過 `GET /admin/courses/compact` 與 `IndexedDB` 快取全校課程索引，實現零網路延遲即時搜尋／篩選／分頁；點擊「編輯」透過 `GET /admin/courses/:id` 載入完整時段與 32 欄明細、支援新增／軟下架／復原與匯出完整 JSON。
-- **試算表批次匯入**：提供標準 32 欄範本下載，送後端建立預覽批次（單批上限 2 MB / 500 列，攔截試算表公式與未知欄位），顯示新增／更新／略過／錯誤明細後原子提交。
-- **學生帳號與修課紀錄管理**：於後台配發學生帳號（關閉公開註冊），支援**學號／姓名＋系所＋入學年度＋帳號狀態**多條件即時篩選學生，維護學籍及新增／編輯／刪除／CSV 批次匯入正式修課紀錄。
-- **畢業門檻與帳號稽核**：依「系所＋入學年度」設定門檻與重修採計政策；分頁搜尋系統帳號／角色／狀態並查閱 `audit_logs` 稽核紀錄。
+帳號由管理員配發，不開放訪客瀏覽與自行註冊。
 
-## 4. 使用技術
-- **Presentation Layer**：HTML5、CSS3（含純 CSS 微動效 `animations.css`、`html[lang="en"]` 排版適配與 `prefers-reduced-motion` 無障礙支援）、原生 ES Modules JavaScript（無重型前端框架）、`IndexedDB` 本地持久化快取、Canvas 2D 課表出圖、自託管 `@supabase/supabase-js` v2.120.1 與按需延遲載入之 SheetJS CE 0.20.3（Apache-2.0）、GitHub Pages。
-- **Application Layer**：Supabase Edge Functions（TypeScript / Deno Runtime）、本地 ES256/RS256 JWKS 簽章驗證與即時資料庫啟用檢查、Schema 嚴格請求驗證、RBAC 權限檢查、CORS 白名單與速率限制。
-- **Data Layer**：Supabase PostgreSQL 16、Row Level Security (`FORCE ROW LEVEL SECURITY`)、PL/pgSQL 交易式 RPC 與觸發器、`pg_trgm` 索引。
-- **Testing & Security**：Node.js 22 Test Runner、PostgreSQL 16 Docker 實機 RLS 測試、無頭 Chromium E2E 測試、Gitleaks、Semgrep、npm audit、CodeQL（GitHub Actions）、OWASP ZAP。
+**學生**
+- 以學號、密碼與一次性圖形驗證碼登入，可自行修改密碼。
+- 課程查詢：學期、課名（中英文、全形半形皆可）、系所、課別、年級、星期、節次、班組、教室、科目編號、授課教師；可排序、只看無衝堂、匯出 32 欄 `.xls`。
+- 收藏課程。
+- 預排課表：多個方案、週課表與清單、衝堂檢查、超過 25 學分提示、自訂色塊與筆記；可匯出 PNG、XLS、ICS、分享代碼並匯入他人分享的課表、列印。
+- 歷年修課與畢業學分進度（依系所＋入學年度的門檻），可把預排課程計入模擬。
 
-## 5. 三層式系統架構圖
+**管理員**
+- 課程新增、編輯、下架／復原、匯出 JSON。
+- 試算表批次匯入（先預覽新增／更新／錯誤，再確認寫入）。
+- 配發學生帳號、維護學籍與修課紀錄（含 CSV 匯入）。
+- 畢業學分門檻設定、帳號清單與操作稽核紀錄。
+
+## 2. 系統架構圖
+
+三層式架構：瀏覽器只負責畫面，所有權限與資料規則都在後端與資料庫檢查。
+
 ```mermaid
 flowchart TB
-    subgraph Presentation["1. Presentation Layer（GitHub Pages）"]
-        UI["HTML / CSS / ES Modules\n(index.html 單一入口 + i18n.mjs)"]
-        Cache["IndexedDB 公開目錄快取\n(catalog-cache-db.mjs)"]
-        Export["Canvas PNG / Share JSON / XLS / ICS\n(timetable-image.mjs, timetable-share.mjs)"]
-        Vendor["Self-hosted Vendor\n(supabase.min.js, Lazy SheetJS)"]
+    subgraph P["1. 展示層：瀏覽器（Vue 3 單頁應用，靜態網站託管）"]
+        V["views / components\n畫面"]
+        S["stores / composables\n狀態與流程"]
+        SV["services\nAPI 呼叫、IndexedDB 快取"]
+        C["core\n衝堂、匯出、學分試算（純邏輯）"]
+        V --> S --> SV
+        S --> C
+        V --> C
     end
 
-    subgraph Auth["Supabase Auth"]
-        GoTrue["JWKS / JWT 驗證 / 帳號配發 / 登入 / 改密碼"]
+    subgraph A["2. 應用層：Supabase Edge Functions（TypeScript / Deno）"]
+        F1["auth-login\n圖形驗證碼與登入"]
+        F2["courses / favorites / timetables"]
+        F3["completed-courses / graduation-progress"]
+        F4["admin"]
     end
 
-    subgraph Application["2. Application Layer（Supabase Edge Functions）"]
-        FnAuth["auth-login（圖形驗證碼 + 帳號登入）"]
-        FnCourses["courses（選項 / 精簡學期包 / 詳情）"]
-        FnFav["favorites（個人收藏）"]
-        FnTT["timetables（課表 / 色塊筆記 / 分享匯入）"]
-        FnComp["completed-courses（正式修課紀錄唯讀）"]
-        FnGrad["graduation-progress（個人資料 / 學分估算）"]
-        FnAdmin["admin（精簡目錄 / 多條件學生搜尋 / 門檻 / 稽核）"]
+    AUTH["Supabase Auth\n密碼驗證、JWT"]
+
+    subgraph D["3. 資料層：Supabase PostgreSQL"]
+        DB[("16 張資料表\nRow Level Security、交易 RPC")]
     end
 
-    subgraph Data["3. Data Layer（Supabase PostgreSQL + RLS）"]
-        DB[("PostgreSQL 16\nFORCE RLS / 16 張資料表 / 交易 RPC")]
-    end
-
-    UI --> Cache & Export & Vendor
-    Vendor --> GoTrue
-    UI -->|"HTTPS + Bearer JWT"| FnAuth & FnCourses & FnFav & FnTT & FnComp & FnGrad & FnAdmin
-    FnAuth & FnCourses & FnFav & FnTT & FnComp & FnGrad & FnAdmin -->|"JWKS / Session 驗證"| GoTrue
-    FnAuth & FnCourses & FnFav & FnTT & FnComp & FnGrad & FnAdmin -->|"Service Role + 交易 RPC / 參數化查詢"| DB
+    SV -->|"HTTPS + Bearer JWT"| F1 & F2 & F3 & F4
+    SV -->|"Session 更新、改密碼"| AUTH
+    F1 & F2 & F3 & F4 -->|"驗簽、確認帳號啟用"| AUTH
+    F1 & F2 & F3 & F4 -->|"RPC / 參數化查詢"| DB
 ```
 
-## 6. 系統資料流程圖
+### 登入與查詢的資料流程
+
 ```mermaid
 sequenceDiagram
-    actor S as 學生 (Student)
-    actor A as 管理員 (Admin)
-    participant FE as 前端 (GitHub Pages + IndexedDB)
-    participant Auth as Supabase Auth
-    participant Edge as Edge Functions
-    participant DB as PostgreSQL + RLS
+    actor U as 使用者
+    participant FE as 前端 (Vue)
+    participant EF as Edge Functions
+    participant AU as Supabase Auth
+    participant DB as PostgreSQL
 
-    A->>FE: 登入後台配發學生帳號、維護課表與正式修課紀錄
-    FE->>Edge: GET /admin/courses/compact & GET /admin/users (Bearer JWT)
-    Edge->>DB: 驗證 role='admin' & is_active=true 並執行 RPC
-    DB-->>FE: 回傳精簡目錄索引（前端即時本地搜尋）
-
-    S->>FE: 開啟登入頁取得一次性圖形驗證碼
-    FE->>Edge: GET /auth-login/captcha
-    Edge->>DB: 寫入 auth_captchas（SHA-256 雜湊＋到期時間）
-    Edge-->>FE: 回傳 captchaId 與 SVG Data URI
-
-    S->>FE: 輸入學號／密碼／驗證碼登入
-    FE->>Edge: POST /auth-login
-    Edge->>DB: 核銷一次性驗證碼（防重放）
-    Edge->>Auth: 帳號對照與密碼驗證
-    Edge-->>FE: 回傳 Session JWT 與使用者資料
-
-    S->>FE: 查詢課程與規劃色塊／筆記／分享課表
-    FE->>Edge: GET /courses/options?includeLatestBundle=1 & PATCH /timetables/:id/courses/:courseId
-    Edge->>DB: 呼叫 rpc_get_semester_courses / rpc_update_timetable_course_meta
-    DB-->>FE: 寫入 color_key / note（其餘學期預載至 IndexedDB 本地秒查）
+    FE->>EF: GET /auth-login/captcha
+    EF->>DB: 儲存驗證碼雜湊與到期時間
+    EF-->>FE: captchaId、SVG 圖片
+    U->>FE: 輸入帳號、密碼、驗證碼
+    FE->>EF: POST /auth-login
+    EF->>DB: 核銷驗證碼（只能用一次）
+    EF->>AU: 驗證密碼
+    EF-->>FE: Session JWT、使用者資料
+    FE->>EF: GET /courses/options（帶 JWT）
+    EF->>DB: 讀取學期、系所與最新學期課程
+    DB-->>FE: 課程資料（快取於 IndexedDB，之後在本機篩選）
 ```
 
-## 7. 資料庫架構說明
-完整 DDL 位於 [database/schema.sql](database/schema.sql)、RLS 政策位於 [database/policies.sql](database/policies.sql)、初始系所與示範門檻位於 [database/seed.sql](database/seed.sql)，對應版控遷移位於 `backend/supabase/migrations/`（含 `202612240001_v2_features.sql`）：
-- `departments`：75 個北護真實系所代碼（支援英數混合碼如 `1D120`）與系所名稱對照。
-- `profiles`：綁定 `auth.users(id)`，含 `role`（`student`/`admin`，觸發器強制註冊為 `student` 並禁止網頁端修改 `role`）、`account_id`、`department_id`、`admission_year`（民國年）、`is_active`。
-- `auth_captchas`：存放一次性登入驗證碼雜湊、過期時間與核銷時間（啟用 `FORCE ROW LEVEL SECURITY`，僅 `service_role` 可讀寫）。
-- `course_subjects` & `course_subject_aliases`：科目標準身分與等價對照，確保重修課程不重複計入畢業學分。
-- `courses` & `course_meetings`：課程主表（保留 `semester:full_code` 唯一識別鍵與下架旗標 `is_archived`）與一對多上課時段（`weekday`、`periods[]`、`weeks[]`、`classroom`）。
-- `favorites`、`timetables`、`timetable_courses`：依登入使用者隔離之收藏與預排課表；以 `(timetable_id, semester)` 與 `(course_id, semester)` 複合外鍵在資料庫層阻止跨學期選課，並於 `timetable_courses` 儲存自訂色塊 `color_key` 與課程筆記 `note`（上限 200 字）。
-- `completed_courses`：由校方／管理員確認並維護之正式歷年修課紀錄（支援作廢保留追蹤與樂觀鎖版本控制，學生端唯讀）。
-- `graduation_requirements`：依 `(department_id, admission_year)` 管理總學分、必修、選修與可擴充之通識／校訂／系訂／專業選修門檻及重修採計規則。
-- `catalog_state`、`catalog_import_batches`、`catalog_import_rows`：批次試算表匯入預覽暫存與樂觀鎖版本控制。
-- `audit_logs`：記錄管理員寫入操作與未授權拒絕事件（Append-only）。
+## 3. 程式分層與資料夾結構
 
-## 8. 使用者角色與權限說明
-| 功能項目 | 未登入訪客 | 學生 (Student) | 管理員 (Admin) |
-|---|---|---|---|
-| 登入系統（限學號／管理員帳號＋驗證碼） | ✅（首頁即登入） | ✅ | ✅ |
-| 自行註冊帳號 | ❌（帳號由校方／管理員配發） | ❌ | ✅（於後台配發學生帳號） |
-| 查詢／篩選／排序／匯出課程 | ❌（須先登入） | ✅ | ✅ |
-| 收藏課程／個人預排課表（含色塊／筆記／PNG／分享） | ❌ | ✅（僅限本人） | ❌（管理員無個人收藏與預排課表功能） |
-| 檢視個人正式修課紀錄與畢業進度模擬 | ❌ | ✅（唯讀，僅限本人） | ✅（多條件搜尋學生並維護紀錄） |
-| 修改個人密碼／中英文介面切換 | ❌（未登入僅可切換中英文） | ✅ | ✅ |
-| 課程 CRUD／下架／批次匯入 | ❌ | ❌ | ✅（後端＋RPC 二次驗證） |
-| 管理系所畢業門檻／查看使用者與稽核 | ❌ | ❌ | ✅（不可透過網頁改 `role`） |
+```text
+classpro/
+├─ frontend/                  展示層（Vue 3 + Vite）
+│  ├─ index.html              唯一的 HTML 入口（含 CSP）
+│  ├─ public/                 原樣複製的檔案：_headers、404.html、config.js、圖示、SheetJS
+│  └─ src/
+│     ├─ views/               各頁面
+│     ├─ components/          畫面元件（common、layout、search、schedule、credits、admin…）
+│     ├─ composables/         畫面共用流程（查詢、提示與例外處理、路由…）
+│     ├─ stores/              跨頁面狀態與快取
+│     ├─ services/            後端 API 與 IndexedDB
+│     ├─ core/                純邏輯模組（不依賴 DOM，可單獨測試）
+│     ├─ i18n/                中英文字典
+│     ├─ utils/               下載、CSRF Token 等小工具
+│     └─ styles/              CSS
+├─ backend/supabase/
+│  ├─ functions/              7 支 Edge Functions 與 _shared 共用模組
+│  └─ migrations/             資料庫版本遷移
+├─ database/                  schema.sql、policies.sql、seed.sql
+├─ scripts/                   建置、預覽伺服器、匯入與帳號建立
+├─ tests/                     unit／integration／security
+├─ reports/                   掃描報告
+└─ docs/                      詳細文件
+```
 
-## 9. Supabase 設定與同學接手教學
-> 不需 AI 工具即可獨立從零建置 Supabase 與上架 GitHub Pages，請直接參閱：
-> - 專案內指南：[docs/supabase-handover-guide.md](docs/supabase-handover-guide.md)
-> - 系統架構細節：[docs/architecture.md](docs/architecture.md)
-> - 部署參數與 CI/CD：[docs/deployment.md](docs/deployment.md)
-> - 使用者操作手冊：[docs/user-manual.md](docs/user-manual.md)
+相依方向是 `views → components → composables/stores → services → core`，下層不引用上層。命名規則：元件用 PascalCase（`CourseEditorDialog.vue`），其他模組用 kebab-case（`admin-catalog.js`）。詳見 [docs/architecture.md](docs/architecture.md)。
 
-## 10. 環境變數設定
-複製 `.env.example` 為 `.env`（已被 `.gitignore` 排除，不會進版控）：
-- 前端公開變數：`SUPABASE_URL`、`SUPABASE_PUBLISHABLE_KEY`、`ALLOWED_ORIGINS`
-- 後端 Secrets（設定於 Supabase Edge Functions Secrets）：`ALLOWED_ORIGINS`（`SUPABASE_URL`、`SUPABASE_ANON_KEY`、`SUPABASE_SERVICE_ROLE_KEY` 由 Supabase 平台自動注入）
-- 維運／帳號建置腳本：`SUPABASE_PROJECT_REF`、`SUPABASE_ACCESS_TOKEN`、`SUPABASE_DB_PASSWORD`、`DEMO_STUDENT_*`、`DEMO_ADMIN_*`
+## 4. 使用技術
 
-## 11. 本機執行方式
-複製 `.env.example` 為 `.env` 並填入公開與維運設定後，依序執行建置、安全驗證、測試與本機預覽：
+| 分層 | 技術 |
+|---|---|
+| 前端 | Vue 3（Composition API）、Vite、原生 CSS、IndexedDB、Canvas（課表圖片）、`@supabase/supabase-js`、SheetJS CE（用到時才載入） |
+| 後端 | Supabase Edge Functions（TypeScript / Deno）、JWKS 驗簽、角色檢查、輸入驗證、CORS 白名單、速率限制 |
+| 資料 | PostgreSQL、Row Level Security、PL/pgSQL 交易函式 |
+| 測試與資安 | Node.js Test Runner、無頭 Chrome、Gitleaks、Semgrep、CodeQL、npm audit、OWASP ZAP、GitHub Actions |
+
+## 5. 資料庫
+
+完整定義見 [database/schema.sql](database/schema.sql) 與 [database/policies.sql](database/policies.sql)；16 張資料表都強制啟用 Row Level Security。
+
+| 類別 | 資料表 |
+|---|---|
+| 帳號 | `profiles`、`auth_captchas`、`departments` |
+| 課程 | `course_subjects`、`course_subject_aliases`、`courses`、`course_meetings`、`catalog_state` |
+| 學生資料 | `favorites`、`timetables`、`timetable_courses`、`completed_courses` |
+| 管理 | `graduation_requirements`、`catalog_import_batches`、`catalog_import_rows`、`audit_logs` |
+
+## 6. 角色與權限
+
+| 功能 | 未登入 | 學生 | 管理員 |
+|---|:---:|:---:|:---:|
+| 切換中英文 | ✅ | ✅ | ✅ |
+| 查詢、匯出課程 | ❌ | ✅ | ✅ |
+| 收藏、預排課表 | ❌ | ✅（本人） | ❌ |
+| 查看修課紀錄與畢業進度 | ❌ | ✅（本人、唯讀） | ✅（可維護） |
+| 課程維護、批次匯入、配發帳號、門檻與稽核 | ❌ | ❌ | ✅ |
+
+前端隱藏按鈕只是介面處理；實際權限由 Edge Functions 與資料庫檢查。
+
+## 7. 本機執行
+
+需要 Node.js 22.12 以上。
+
 ```bash
+git clone https://github.com/132214221/classpro.git
+cd classpro
 npm ci
-npm run build:pages
-npm run verify:pages
-npm test
-npm run preview
-```
-若要匯入 `課程查詢.xlsx`（放置於專案外層 `../課程查詢.xlsx`，完整保留全部 32 欄課程細項）：
-```bash
-node scripts/sync-courses-to-supabase.mjs ../課程查詢.xlsx
+cp .env.example .env          # 填入 SUPABASE_URL 與 SUPABASE_PUBLISHABLE_KEY
+npm run build:pages           # 建置到 dist/
+npm run preview               # http://127.0.0.1:8765/
 ```
 
-## 12. GitHub Pages 部署方式
-本專案已附 `.github/workflows/deploy.yml`：
-1. 在 GitHub Repository Settings → Variables 設定 `SUPABASE_URL` 與 `SUPABASE_PUBLISHABLE_KEY`（選填 `SUPABASE_PROJECT_REF`）。
-2. Settings → Pages → Source 選擇 **GitHub Actions**。
-3. 推送至 `main` 分支後，工作流程會執行單元與整合測試、`npm run build:pages`（僅從白名單複製 `frontend/` 與注入公開設定至 `dist/`）、`npm run verify:pages`（確保無 `.xlsx` 與私密憑證），再自動發佈至 GitHub Pages。
+`npm run preview` 回傳的安全標頭取自 `frontend/public/_headers`（另放行本機 API）。修改畫面時可改用 `npm run dev`（存檔即更新）；開發伺服器讀取 `frontend/public/js/config.js`，需要連後端時在該檔填入公開值，**提交前清空**。
 
-## 13. Supabase Edge Functions 與資料庫部署方式
+後端要允許本機網址，`ALLOWED_ORIGINS` 需包含 `http://127.0.0.1:8765`（預覽）或 `http://localhost:5173`（開發）。
+
+## 8. 部署說明
+
+順序：資料庫與後端 → 前端。詳細步驟見 [docs/deployment.md](docs/deployment.md)，從零開始見 [docs/supabase-handover-guide.md](docs/supabase-handover-guide.md)。
+
+### 8.1 環境變數
+
+| 名稱 | 設定位置 | 是否機密 |
+|---|---|---|
+| `SUPABASE_URL`、`SUPABASE_PUBLISHABLE_KEY` | `.env`、GitHub Variables、Cloudflare | 否（會出現在前端） |
+| `ALLOWED_ORIGINS` | Supabase Edge Function Secrets | 否 |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase 自動注入；維運腳本用本機 `.env` | **是** |
+| `SUPABASE_ACCESS_TOKEN`、`SUPABASE_DB_PASSWORD` | GitHub Secrets、本機 | **是** |
+| `DEMO_STUDENT_*`、`DEMO_ADMIN_*` | 只放本機 `.env` 或當次指令 | **是** |
+
+`.env` 已列在 `.gitignore`，不可提交。
+
+### 8.2 資料庫與 Edge Functions
+
 ```bash
 npx --yes supabase db push --workdir backend --remote="<YOUR_PROJECT_REF>" --yes
+
 npx --yes supabase secrets set --yes --workdir backend --remote="<YOUR_PROJECT_REF>" \
-  ALLOWED_ORIGINS="https://<YOUR_GITHUB_USERNAME>.github.io,http://127.0.0.1:8765,http://localhost:8765"
+  ALLOWED_ORIGINS="https://<YOUR_GITHUB_USERNAME>.github.io,http://127.0.0.1:8765"
+
 for fn in auth-login courses favorites timetables completed-courses graduation-progress admin; do
   npx --yes supabase functions deploy "$fn" --yes --workdir backend --remote="<YOUR_PROJECT_REF>" --no-verify-jwt
 done
 ```
-*(註：7 支函式皆透過 `--no-verify-jwt` 交由函式內部 `_shared/supabase-adapter.ts` 以 `JWKS` ES256/RS256 本地驗簽與即時資料庫啟用檢查把關，不依賴舊式固定 HS256 閘道器設定。)*
 
-## 14. 資安檢測與掃描報告
-整合 GitHub Actions（`.github/workflows/security-scan.yml`）與本機可重現檢測工具：
-- **Gitleaks**：偵測程式碼與設定中的密鑰／Token 洩漏（`.gitleaks.toml`）。
-- **Semgrep**：搭配 `p/javascript`、`p/typescript`、`p/security-audit` 與自訂規則 `.semgrep.yml` 檢查危險 DOM、動態執行與敏感關鍵字。
-- **Code Quality Gate**：檢查程式結構、模組化與靜態安全規範。
-- **npm audit**：以 `--audit-level=moderate` 檢查套件相依性漏洞。
-- **CodeQL**：於 GitHub Actions 執行 `javascript-typescript` (`security-extended`) 安全資料流分析。
-- **OWASP ZAP**：針對安全預覽伺服器上的 `dist/` 執行 `zap-baseline.py` 掃描 HTTP 標頭與 Web 弱點。
+函式使用 `--no-verify-jwt`，改由 `_shared/supabase-adapter.ts` 以 JWKS 驗簽並確認帳號仍啟用。
 
-掃描報告位置：
-- 原始碼與靜態掃描報告：`reports/source-code-scan/`（`gitleaks-report.json`、`semgrep-report.json`、`code-quality-gate.json`、`SCAN_SUMMARY.md`）
-- 套件與網站弱點掃描報告：`reports/vulnerability-scan/`（`npm-audit.json`、`zap-report.json`、`zap-report.html`、`SCAN_SUMMARY.md`）
+接著在 Supabase Dashboard 關閉公開註冊，並建立帳號（密碼自行設定，不要寫進任何檔案）：
 
-## 15. 系統帳號配發方式
-帳號密碼**絕不硬編碼於前端或 Git Repository**。請於本機安全注入環境變數後執行帳號建置與修課紀錄匯入腳本：
 ```bash
-DEMO_STUDENT_EMAIL=113214001@student.classpro.local DEMO_STUDENT_ACCOUNT_ID=113214001 DEMO_STUDENT_PASSWORD='<StrongStudentPassword!>' \
-DEMO_ADMIN_EMAIL=adm_classpro@admin.classpro.local DEMO_ADMIN_ACCOUNT_ID=adm_classpro DEMO_ADMIN_PASSWORD='<StrongAdminPassword!>' \
-node scripts/create-demo-accounts.mjs
-
-STUDENT_ACCOUNT_ID=113214001 ADMIN_ACCOUNT_ID=adm_classpro node scripts/seed-student-transcript.mjs
+node scripts/create-demo-accounts.mjs    # 讀取 .env 的 DEMO_STUDENT_* / DEMO_ADMIN_*
 ```
 
-## 16. 專案限制及未來擴充方向
-- **專案限制**：
-  1. 畢業學分進度屬「估算參考」，尚未對接校務教務系統即時成績與轉系／抵免人工核定流程。
-  2. GitHub Pages 屬靜態託管，無法自訂 HTTP 回應標頭（`frame-ancestors` 需透過自訂域名或反向代理補齊，前端已配置嚴格 Meta CSP 與 `dev-server.mjs` 安全標頭）。
-  3. 課程目錄包含授課教師、上課人數、課表備註、中英文摘要與舊碼等全部 32 欄詳細資訊，僅供正式登入後查詢，公開註冊已關閉，須由管理員統一配發帳號。
-- **未來擴充**：支援多領域通識細分檢核（人文／自然／社會）、擋修／先修課程檢核、教師課表查詢，以及匯入學生修課 Excel 批次核對。
+### 8.3 前端：GitHub Pages
+
+1. Repository → Settings → Secrets and variables → Actions → **Variables**：新增 `SUPABASE_URL`、`SUPABASE_PUBLISHABLE_KEY`。
+2. Settings → Pages → Source 選 **GitHub Actions**。
+3. 推送到 `main` 後，[deploy.yml](.github/workflows/deploy.yml) 依序執行測試、建置、檢查產物沒有金鑰與 `.xlsx`，再發佈。
+
+GitHub Pages 無法設定 HTTP 安全標頭，弱點掃描會出現中風險。需要通過掃描的正式網址請用 8.4。
+
+### 8.4 前端：Cloudflare Pages（可設定安全標頭）
+
+1. Cloudflare → Workers & Pages → Create → Pages → 連結本儲存庫。
+2. Build command：`npm run build:pages`；Build output directory：`dist`。
+3. 環境變數：`SUPABASE_URL`、`SUPABASE_PUBLISHABLE_KEY`。
+4. 把新網址加進 `ALLOWED_ORIGINS`（原有網址一起列出，結尾不加 `/`）。
+
+[frontend/public/_headers](frontend/public/_headers) 會回傳 CSP（含 `frame-ancestors 'none'`）、HSTS、`X-Frame-Options`、`X-Content-Type-Options` 等標頭，並移除 `Access-Control-Allow-Origin: *`。
+
+## 9. 測試
+
+```bash
+npm run test:unit          # 純邏輯與後端規則
+npm run test:integration   # API 權限、無頭 Chrome 操作（需安裝 Chrome，否則略過瀏覽器測試）
+npm run test:security      # 原始碼禁用寫法、安全標頭、RLS（需要 Docker）
+npm test                   # 全部
+```
+
+## 10. 資安檢測與掃描報告
+
+[security-scan.yml](.github/workflows/security-scan.yml) 在每次推送到 `main` 與對 `main` 的 Pull Request 執行。除 CodeQL（結果顯示在 Security 分頁）外，任一項發現中風險以上問題，該工作即失敗：
+
+| 工具 | 檢查內容 |
+|---|---|
+| Gitleaks | 原始碼與 Git 歷史中的金鑰、Token |
+| Semgrep | 危險寫法（含 [.semgrep.yml](.semgrep.yml) 自訂規則） |
+| CodeQL | JavaScript／TypeScript 資料流分析 |
+| npm audit | 相依套件漏洞 |
+| OWASP ZAP baseline | 對建置後網站做弱點掃描 |
+
+報告放在 [reports/](reports/)，取得方式見 [reports/README.md](reports/README.md)。
+
+主要防護措施：嚴格 CSP、不使用 `v-html`、一次性驗證碼、速率限制、CORS 白名單、RLS、稽核紀錄、匯入與匯出的試算表公式注入防護。詳見 [docs/security/threat-model-and-scans.md](docs/security/threat-model-and-scans.md)。
+
+**不可寫進儲存庫**：密碼、`sb_secret_`／service role 金鑰、資料庫密碼、Access Token、`.env`、真實學號與成績。
+
+## 11. 團隊分工與 Git 協作流程
+
+分工表：[docs/team.md](docs/team.md)
+
+每位組員用**自己的 GitHub 帳號**提交自己做的部分，commit 紀錄才能反映分工。
+
+```bash
+git switch main && git pull
+git switch -c docs/你的名字          # 功能用 feat/…，修錯用 fix/…
+# 修改檔案
+git status                           # 確認沒有 .env 等不該提交的檔案
+git add 檔案路徑
+git commit -m "docs: 說明做了什麼"   # feat／fix／docs／test／refactor
+git push -u origin 分支名稱
+```
+
+接著到 GitHub 開 Pull Request，掃描通過、組員看過後合併到 `main`。
+
+## 12. 已知限制
+
+- 畢業學分進度僅供參考，未串接校務系統的正式審核與抵免流程。
+- GitHub Pages 版本缺少 HTTP 安全標頭（見 8.3）。
+- 課程資料含教師與修課人數等資訊，僅供登入後查詢。
+
+## 13. 其他文件
+
+- [系統架構](docs/architecture.md)
+- [部署手冊](docs/deployment.md)
+- [Supabase 接手指南](docs/supabase-handover-guide.md)
+- [使用者操作手冊](docs/user-manual.md)
+- [資安設計與修復紀錄](docs/security/threat-model-and-scans.md)

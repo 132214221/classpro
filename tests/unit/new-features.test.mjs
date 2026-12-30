@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { compactBundleCourses } from '../../backend/supabase/functions/courses/index.ts';
 import { verifySupabaseJwtWithKeys } from '../../backend/supabase/functions/_shared/supabase-adapter.ts';
-import { parseWorkbookWeeks } from '../../frontend/js/core/course-schema.mjs';
-import { createTimetableIcs } from '../../frontend/js/core/ics-export.mjs';
-import { expandCompactCourses } from '../../frontend/js/services/catalog-service.mjs';
-import { parseTranscriptCsv } from '../../frontend/js/services/admin-service.mjs';
-import { simulateProgressWithPlan } from '../../frontend/js/student/credits-view.mjs';
+import { parseWorkbookWeeks } from '../../frontend/src/core/course-schema.mjs';
+import { createTimetableIcs } from '../../frontend/src/core/ics-export.mjs';
+import { expandCompactCourses } from '../../frontend/src/services/catalog-service.mjs';
+import { parseTranscriptCsv } from '../../frontend/src/services/admin-service.mjs';
+import { simulateProgressWithPlan } from '../../frontend/src/core/credits-simulation.js';
 
 function toBase64Url(input) {
     const bytes = typeof input === 'string' ? new TextEncoder().encode(input) : new Uint8Array(input);
@@ -44,7 +44,7 @@ test('verifySupabaseJwtWithKeys 驗證 ES256 簽章並拒絕偽造、過期或�
         role: 'authenticated',
         iss: issuer,
         exp: now + 300,
-        email: '113214001@student.classpro.local',
+        email: '100000001@student.classpro.local',
     };
 
     const validJwt = await signEs256Jwt(privateKey, { alg: 'ES256', kid, typ: 'JWT' }, basePayload);

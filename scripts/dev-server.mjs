@@ -1,14 +1,12 @@
-import { existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { lstat, readFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const distIndex = join(root, 'dist', 'index.html');
-const serveDir = process.argv.includes('--frontend')
-    ? join(root, 'frontend')
-    : (process.argv.includes('--dist') || existsSync(distIndex) ? join(root, 'dist') : join(root, 'frontend'));
+const serveDir = join(root, 'dist');
+const headersFile = join(root, 'frontend', 'public', '_headers');
 const port = Number(process.env.PORT || 8765);
 const host = '127.0.0.1';
 
@@ -22,29 +20,24 @@ const CONTENT_TYPES = Object.freeze({
     '.txt': 'text/plain; charset=utf-8',
 });
 
-const CSP = [
-    "default-src 'self'",
-    "script-src 'self'",
-    "style-src 'self'",
-    "img-src 'self' data:",
-    "connect-src 'self' https://*.supabase.co http://127.0.0.1:* http://localhost:*",
-    "object-src 'none'",
-    "base-uri 'self'",
-    "form-action 'self'",
-    "frame-ancestors 'none'",
-].join('; ');
+/** 安全標頭與部署平台共用同一份 _headers，本機僅額外放行本機 API。 */
+function loadSecurityHeaders() {
+    const headers = {};
+    for (const line of readFileSync(headersFile, 'utf8').split(/\r?\n/u)) {
+        const match = /^\s+([A-Za-z][A-Za-z-]*):\s*(.+)$/u.exec(line);
+        if (match) headers[match[1]] = match[2];
+    }
+    headers['Content-Security-Policy'] = headers['Content-Security-Policy']
+        .replace("connect-src 'self'", "connect-src 'self' http://127.0.0.1:* http://localhost:*");
+    return headers;
+}
+
+const SECURITY_HEADERS = Object.freeze(loadSecurityHeaders());
 
 function safeHeaders(ext) {
     return {
+        ...SECURITY_HEADERS,
         'Content-Type': CONTENT_TYPES[ext] || 'application/octet-stream',
-        'X-Content-Type-Options': 'nosniff',
-        'X-Frame-Options': 'DENY',
-        'Referrer-Policy': 'strict-origin-when-cross-origin',
-        'Permissions-Policy': 'geolocation=(), microphone=(), camera=()',
-        'Cross-Origin-Opener-Policy': 'same-origin',
-        'Cross-Origin-Embedder-Policy': 'require-corp',
-        'Cross-Origin-Resource-Policy': 'same-origin',
-        'Content-Security-Policy': CSP,
         'Cache-Control': ext === '.html' ? 'no-store' : 'public, max-age=300',
     };
 }

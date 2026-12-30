@@ -95,13 +95,13 @@ test('PostgreSQL 實機驗證：RLS 隔離、角色防竄改、跨學期限制�
     // 1. 註冊觸發器必須忽略 metadata 中的 role='admin'，強制建為 student，並寫入 account_id
     await psql(`
         INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
-        ('${stuA}', 'stua@ntunhs.edu.tw', '{"full_name":"學生甲","account_id":"113214001","role":"admin","department_code":"22140","admission_year":"113"}'::jsonb),
+        ('${stuA}', 'stua@ntunhs.edu.tw', '{"full_name":"學生甲","account_id":"100000001","role":"admin","department_code":"22140","admission_year":"113"}'::jsonb),
         ('${stuB}', 'stub@ntunhs.edu.tw', '{"full_name":"學生乙","account_id":"113214002","department_code":"11120","admission_year":"114"}'::jsonb),
         ('${adminId}', 'admin@ntunhs.edu.tw', '{"full_name":"管理員"}'::jsonb);
     `);
 
     const rolesAfterSignup = await psql(`SELECT id || ':' || role || ':' || coalesce(account_id,'') FROM public.profiles ORDER BY email;`);
-    assert.match(rolesAfterSignup, new RegExp(`${stuA}:student:113214001`));
+    assert.match(rolesAfterSignup, new RegExp(`${stuA}:student:100000001`));
     assert.match(rolesAfterSignup, new RegExp(`${adminId}:student:`));
 
     // 僅受信任後端維運 RPC 可提權示範管理員

@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import { renderCaptchaSvgDataUrl } from '../../backend/supabase/functions/auth-login/index.ts';
-import { createTimetableIcs } from '../../frontend/js/core/ics-export.mjs';
-import { applyStaticI18n, courseTypeLabel, getLang, setLang, t } from '../../frontend/js/core/i18n.mjs';
-import { evaluateSemesterCreditLimit, resolveCourseBlockStyle } from '../../frontend/js/core/schedule-logic.mjs';
-import { parseTimetableShare, serializeTimetableShare } from '../../frontend/js/core/timetable-share.mjs';
-import { createCatalogXls } from '../../frontend/js/core/xls-export.mjs';
+import { createTimetableIcs } from '../../frontend/src/core/ics-export.mjs';
+import { courseTypeLabel, getLang, setLang, t } from '../../frontend/src/i18n/index.js';
+import { evaluateSemesterCreditLimit, resolveCourseBlockStyle } from '../../frontend/src/core/schedule-logic.mjs';
+import { parseTimetableShare, serializeTimetableShare } from '../../frontend/src/core/timetable-share.mjs';
+import { createCatalogXls } from '../../frontend/src/core/xls-export.mjs';
 
 const require = createRequire(import.meta.url);
-const spreadsheet = require('../../frontend/assets/vendor/spreadsheet-file-reader.min.js');
+const spreadsheet = require('../../frontend/public/assets/vendor/spreadsheet-file-reader.min.js');
 
 test('evaluateSemesterCreditLimit 正確判定低於 9 學分、正常範圍、超過 25 學分與排除關課', () => {
     assert.equal(evaluateSemesterCreditLimit([]).status, 'ok');
@@ -104,18 +104,7 @@ test('renderCaptchaSvgDataUrl 產生安全 SVG Data URI 且 i18n 切換正常', 
     assert.equal(t('login.submit'), 'Sign In');
     assert.equal(courseTypeLabel({ course_type_code: '3', course_type: '專業必修(系所)' }), 'Major Req');
 
-    // 驗證 <template> 內含 data-i18n 元素亦能正確套用多語系翻譯
-    const fakeTplNode = { textContent: '時段', dataset: { i18n: 'admin.slotLegend' } };
-    const fakeTpl = {
-        content: {
-            querySelectorAll: sel => (sel === '[data-i18n]' ? [fakeTplNode] : []),
-        },
-    };
-    const fakeRoot = {
-        querySelectorAll: sel => (sel === 'template' ? [fakeTpl] : []),
-    };
-    applyStaticI18n(fakeRoot);
-    assert.equal(fakeTplNode.textContent, 'Slot');
+    assert.equal(t('admin.slotLegend'), 'Slot');
 
     setLang('zh-Hant');
     assert.equal(t('login.submit'), '登入');

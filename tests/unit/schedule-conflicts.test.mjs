@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { detectMeetingOverlap, detectTimetableConflicts } from '../../backend/supabase/functions/_shared/conflict-check.ts';
-import { summarizePlanCourses, validatePlanName, weekTimetable } from '../../frontend/js/core/schedule-logic.mjs';
+import { summarizePlanCourses, validatePlanName, weekTimetable } from '../../frontend/src/core/schedule-logic.mjs';
 
 test('課表名稱驗證恢復 60 字限制並拒絕純空白', () => {
     assert.throws(() => validatePlanName('   '), /請輸入預排課表名稱/u);

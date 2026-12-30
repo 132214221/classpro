@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import { classifyImportBatch } from '../../backend/supabase/functions/_shared/workbook-import.ts';
-import { createCatalogXls, sanitizeSpreadsheetCell } from '../../frontend/js/core/xls-export.mjs';
+import { createCatalogXls, sanitizeSpreadsheetCell } from '../../frontend/src/core/xls-export.mjs';
 import { convertCourseWorkbook, renderCourseCatalogSql } from '../../scripts/import-course-workbook.mjs';
 
 const require = createRequire(import.meta.url);
-const spreadsheet = require('../../frontend/assets/vendor/spreadsheet-file-reader.min.js');
+const spreadsheet = require('../../frontend/public/assets/vendor/spreadsheet-file-reader.min.js');
 
 function buildWorkbookBuffer(rows, sheetName = '課程查詢') {
     const headers = Object.keys(rows[0]);

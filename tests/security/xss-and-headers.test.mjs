@@ -15,17 +15,19 @@ async function walkJs(dir) {
     for (const e of entries) {
         const full = join(dir, e.name);
         if (e.isDirectory()) out.push(...await walkJs(full));
-        else if (e.name.endsWith('.js') || e.name.endsWith('.mjs')) out.push(full);
+        else if (/\.(?:js|mjs|vue)$/u.test(e.name)) out.push(full);
     }
     return out;
 }
 
-test('前端原始碼禁用 innerHTML / outerHTML / eval / new Function / document.write 且無 inline style', async () => {
-    const jsFiles = await walkJs(join(root, 'frontend', 'js'));
+test('前端原始碼禁用 v-html / innerHTML / outerHTML / eval / new Function / document.write 且無 inline style', async () => {
+    const jsFiles = await walkJs(join(root, 'frontend', 'src'));
+    assert.ok(jsFiles.length > 0, '應掃描到前端原始碼');
     for (const file of jsFiles) {
         const rel = relative(root, file);
         const content = await readFile(file, 'utf8');
         assert.doesNotMatch(content, /\.innerHTML\s*=|\.outerHTML\s*=|document\.write\s*\(|\beval\s*\(|new\s+Function\s*\(/u, `${rel} 包含禁止的不安全 DOM 或動態執行寫法`);
+        assert.doesNotMatch(content, /v-html|\sstyle="|insertAdjacentHTML/u, `${rel} 不可使用 v-html、insertAdjacentHTML 或 style 屬性`);
         assert.doesNotMatch(content, /\.setAttribute\(\s*['"]style['"]/u, `${rel} 不可設定 inline style 屬性以免違反嚴格 CSP`);
     }
 });

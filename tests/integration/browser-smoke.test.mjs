@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { access, lstat, readFile } from 'node:fs/promises';
+import { access, lstat, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve, sep } from 'node:path';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { buildPagesArtifact } from '../../scripts/build-pages.mjs';
 
-const root = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const CHROME_CANDIDATES = [
     '/root/.cache/ms-playwright/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell',
     '/usr/bin/google-chrome',
@@ -63,8 +64,34 @@ class CdpClient {
     }
 }
 
-function startStaticWithConfig(apiPort) {
-    const base = resolve(join(root, 'frontend'));
+/** 兩個測試共用一次建置；config.js 由測試伺服器依模擬 API 的埠號提供。 */
+let sitePromise;
+function buildSite() {
+    sitePromise ??= (async () => {
+        const outDir = await mkdtemp(join(tmpdir(), 'classpro-smoke-'));
+        const local = 'http://127.0.0.1:9';
+        await buildPagesArtifact({
+            outDir,
+            config: { supabaseUrl: local, supabasePublishableKey: 'TEST_PUBLIC_KEY', apiBaseUrl: local, environment: 'test' },
+        });
+        return outDir;
+    })();
+    return sitePromise;
+}
+
+after(async () => {
+    if (sitePromise) await rm(await sitePromise, { recursive: true, force: true });
+});
+
+/** 模擬使用者輸入：設定欄位值並送出 v-model 監聽的事件。 */
+const FILL = `const fill = (target, value) => {
+    const element = typeof target === 'string' ? document.querySelector(target) : target;
+    element.value = value;
+    element.dispatchEvent(new Event(element.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+};`;
+
+async function startStaticWithConfig(apiPort) {
+    const base = resolve(await buildSite());
     const types = {
         '.html': 'text/html; charset=utf-8',
         '.js': 'application/javascript; charset=utf-8',
@@ -77,7 +104,7 @@ function startStaticWithConfig(apiPort) {
         const rel = raw === '/' ? 'index.html' : raw.replace(/^\/+/u, '');
         if (rel === 'js/config.js') {
             res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
-            res.end(`export const APP_CONFIG = Object.freeze(${JSON.stringify({
+            res.end(`globalThis.CLASSPRO_CONFIG = Object.freeze(${JSON.stringify({
                 supabaseUrl: `http://127.0.0.1:${apiPort}`,
                 supabasePublishableKey: 'TEST_PUBLIC_KEY',
                 apiBaseUrl: `http://127.0.0.1:${apiPort}`,
@@ -295,7 +322,7 @@ test('真實無頭瀏覽器驗證：課程查詢與分頁無閃現垂直捲軸�
                 activeMockRole = String(parsedBody.identifier || '').startsWith('adm') ? 'admin' : 'student';
                 const user = activeMockRole === 'admin'
                     ? { id: '00000000-0000-4000-8000-000000000001', account_id: 'adm_classpro', full_name: '測試管理員', role: 'admin', department_id: null, admission_year: null }
-                    : { id: '00000000-0000-4000-8000-000000000001', account_id: '132214202', full_name: '測試學生', role: 'student', department_id: '22140', admission_year: 113 };
+                    : { id: '00000000-0000-4000-8000-000000000001', account_id: '100000002', full_name: '測試學生', role: 'student', department_id: '22140', admission_year: 113 };
                 res.end(JSON.stringify({
                     data: {
                         session: { access_token: fakeJwt, refresh_token: 'mock-refresh', expires_in: 3600, token_type: 'bearer' },
@@ -316,7 +343,7 @@ test('真實無頭瀏覽器驗證：課程查詢與分頁無閃現垂直捲軸�
         if (url.pathname === '/graduation-progress/me') {
             const profile = activeMockRole === 'admin'
                 ? { id: '00000000-0000-4000-8000-000000000001', account_id: 'adm_classpro', full_name: '測試管理員', role: 'admin', department_id: null, admission_year: null }
-                : { id: '00000000-0000-4000-8000-000000000001', account_id: '132214202', full_name: '測試學生', role: 'student', department_id: '22140', admission_year: 113 };
+                : { id: '00000000-0000-4000-8000-000000000001', account_id: '100000002', full_name: '測試學生', role: 'student', department_id: '22140', admission_year: 113 };
             res.end(JSON.stringify({
                 data: { profile },
             }));
@@ -338,8 +365,8 @@ test('真實無頭瀏覽器驗證：課程查詢與分頁無閃現垂直捲軸�
             const mockUsers = [
                 {
                     id: '00000000-0000-4000-8000-000000000001',
-                    account_id: '132214202',
-                    email: '132214202@student.classpro.local',
+                    account_id: '100000002',
+                    email: '100000002@student.classpro.local',
                     full_name: '測試學生',
                     role: 'student',
                     department_id: 'dept-22140',
@@ -385,7 +412,7 @@ test('真實無頭瀏覽器驗證：課程查詢與分頁無閃現垂直捲軸�
                     created_at: '2026-12-24T08:00:00Z',
                     action: 'student.create',
                     target_table: 'profiles',
-                    target_id: '132214202',
+                    target_id: '100000002',
                     outcome: 'success',
                 }],
                 meta: { total: 1 },
@@ -589,9 +616,10 @@ test('真實無頭瀏覽器驗證：課程查詢與分頁無閃現垂直捲軸�
     }
 
     await cdp.eval(`(() => {
-        document.querySelector('#inline-login-form input[name="identifier"]').value = '132214202';
-        document.querySelector('#inline-login-form input[name="password"]').value = '132214202';
-        document.querySelector('#inline-login-form input[name="captchaCode"]').value = 'A7K9';
+        ${FILL}
+        fill('#inline-login-form [name="identifier"]', '100000002');
+        fill('#inline-login-form [name="password"]', '100000002');
+        fill('#inline-login-form [name="captchaCode"]', 'A7K9');
         document.querySelector('#inline-login-form button[type="submit"]').click();
     })()`);
 
@@ -607,7 +635,8 @@ test('真實無頭瀏覽器驗證：課程查詢與分頁無閃現垂直捲軸�
         return cdp.eval(`(async () => {
             const samples = [];
             const start = performance.now();
-            document.querySelector('#search-form [name="q"]').value = ${JSON.stringify(keyword)};
+            ${FILL}
+            fill('#search-form [name="q"]', ${JSON.stringify(keyword)});
             document.getElementById('search-form').requestSubmit();
             await new Promise(resolve => {
                 function tick() {
@@ -664,9 +693,10 @@ test('真實無頭瀏覽器驗證：課程查詢與分頁無閃現垂直捲軸�
     await new Promise(r => setTimeout(r, 100));
     assert.equal(await cdp.eval('document.getElementById("filter-category")'), null);
 
+    await cdp.eval('document.getElementById("advanced-toggle").click()');
     await cdp.eval(`(() => {
-        document.getElementById('advanced-toggle').click();
-        document.querySelector('#search-form [name="teacher"]').value = '李協同';
+        ${FILL}
+        fill('#search-form [name="teacher"]', '李協同');
         document.getElementById('search-form').requestSubmit();
     })()`);
     await new Promise(r => setTimeout(r, 120));
@@ -700,9 +730,10 @@ test('真實無頭瀏覽器驗證：課程查詢與分頁無閃現垂直捲軸�
     // 過去學期 1151 不開放加入預排課表；最新學期 1152 可加入預排
     assert.equal(await cdp.eval('Boolean(document.getElementById("result-plan-select"))'), true);
     assert.equal(await cdp.eval('document.querySelectorAll(".course-table [data-course-add]").length > 0'), true);
+    await cdp.eval('document.getElementById("clear-all-search").click()');
     await cdp.eval(`(() => {
-        document.getElementById('clear-all-search').click();
-        document.getElementById('query-semester').value = '1151';
+        ${FILL}
+        fill('#query-semester', '1151');
         document.getElementById('search-form').requestSubmit();
     })()`);
     await new Promise(r => setTimeout(r, 150));
@@ -723,7 +754,8 @@ test('真實無頭瀏覽器驗證：課程查詢與分頁無閃現垂直捲軸�
     assert.equal(await cdp.eval('document.getElementById("detail-plan-custom")?.hidden'), false);
     await cdp.eval(`(() => {
         document.querySelector('#detail-plan-swatches [data-color-key="teal"]').click();
-        document.getElementById('detail-plan-note').value = '自訂測試筆記';
+        ${FILL}
+        fill('#detail-plan-note', '自訂測試筆記');
         document.getElementById('detail-plan-save').click();
     })()`);
     await new Promise(r => setTimeout(r, 120));
@@ -806,9 +838,8 @@ test('真實無頭瀏覽器驗證：課程查詢與分頁無閃現垂直捲軸�
     await new Promise(r => setTimeout(r, 80));
     const bundleHitsBeforeKeystroke = coursesBundleHits;
     await cdp.eval(`(() => {
-        const input = document.getElementById('course-query');
-        input.value = 'Stability Course 1';
-        input.dispatchEvent(new Event('input', { bubbles: true }));
+        ${FILL}
+        fill('#course-query', 'Stability Course 1');
     })()`);
     assert.equal(coursesBundleHits, bundleHitsBeforeKeystroke);
     assert.equal(await cdp.eval('document.getElementById("initial-state").hidden'), true);
@@ -826,9 +857,10 @@ test('真實無頭瀏覽器驗證：課程查詢與分頁無閃現垂直捲軸�
         if (await cdp.eval('!document.getElementById("login-page").hidden && Boolean(document.querySelector("#inline-login-form [name=captchaId]")?.value)')) break;
     }
     await cdp.eval(`(() => {
-        document.querySelector('#inline-login-form [name="identifier"]').value = 'adm_classpro';
-        document.querySelector('#inline-login-form [name="password"]').value = 'AdminPass123';
-        document.querySelector('#inline-login-form [name="captchaCode"]').value = 'A7K9';
+        ${FILL}
+        fill('#inline-login-form [name="identifier"]', 'adm_classpro');
+        fill('#inline-login-form [name="password"]', 'AdminPass123');
+        fill('#inline-login-form [name="captchaCode"]', 'A7K9');
         document.getElementById('inline-login-form').requestSubmit();
     })()`);
     for (let i = 0; i < 30; i++) {
@@ -849,7 +881,6 @@ test('真實無頭瀏覽器驗證：課程查詢與分頁無閃現垂直捲軸�
         q.dispatchEvent(new Event('input', { bubbles: true }));
     })()`);
     assert.equal(adminCompactHits, 1);
-    assert.equal(await cdp.eval('document.getElementById("catalog-status").hidden'), true);
     assert.equal(await cdp.eval('document.querySelectorAll("#catalog-rows tr").length'), 1);
     await cdp.eval(`(() => {
         const q = document.querySelector('#catalog-filters [name="q"]');
@@ -887,7 +918,7 @@ test('真實無頭瀏覽器驗證：課程查詢與分頁無閃現垂直捲軸�
     await new Promise(r => setTimeout(r, 80));
     await cdp.eval(`(() => {
         const q = document.getElementById('admin-student-search-q');
-        q.value = '132214202';
+        q.value = '100000002';
         q.dispatchEvent(new Event('input', { bubbles: true }));
     })()`);
     assert.equal(adminUsersHits, usersHitsBeforeStu);

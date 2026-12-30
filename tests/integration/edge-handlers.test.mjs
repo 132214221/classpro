@@ -15,7 +15,7 @@ const COURSE_ID = '44444444-4444-4444-8444-444444444444';
 
 const PROFILES = {
     'token-student': {
-        id: STUDENT_ID, account_id: '132214202', email: '132214202@example.edu.tw', full_name: '測試學生',
+        id: STUDENT_ID, account_id: '100000002', email: '100000002@example.edu.tw', full_name: '測試學生',
         role: 'student', department_id: DEPT_ID, admission_year: 113, is_active: true, version: 1,
     },
     'token-admin': {
@@ -332,10 +332,10 @@ test('auth-login 支援圖形驗證碼防重放、僅支援學號與管理員帳
         },
         async loginWithIdentifier(identifier, password) {
             if (identifier.includes('@')) return null;
-            if (identifier === '113214001' && password === 'ValidPass123') {
+            if (identifier === '100000001' && password === 'ValidPass123') {
                 return {
                     session: { access_token: 'jwt-a', refresh_token: 'ref-a', expires_in: 3600, token_type: 'bearer' },
-                    user: { id: STUDENT_ID, account_id: '113214001', email: '113214001@student.classpro.local', full_name: '示範學生', role: 'student' },
+                    user: { id: STUDENT_ID, account_id: '100000001', email: '100000001@student.classpro.local', full_name: '示範學生', role: 'student' },
                 };
             }
             return null;
@@ -347,31 +347,31 @@ test('auth-login 支援圖形驗證碼防重放、僅支援學號與管理員帳
     assert.equal((await captchaRes.json()).data.captchaId, issuedId);
 
     const wrongCaptcha = await loginHandler(req('https://api.test/auth-login', {
-        method: 'POST', body: { identifier: '113214001', password: 'ValidPass123', captchaId: issuedId, captchaCode: 'XXXX' },
+        method: 'POST', body: { identifier: '100000001', password: 'ValidPass123', captchaId: issuedId, captchaCode: 'XXXX' },
     }));
     assert.equal(wrongCaptcha.status, 422);
 
     // 同一 captchaId 不可重複使用
     const replayCaptcha = await loginHandler(req('https://api.test/auth-login', {
-        method: 'POST', body: { identifier: '113214001', password: 'ValidPass123', captchaId: issuedId, captchaCode: 'K7M2' },
+        method: 'POST', body: { identifier: '100000001', password: 'ValidPass123', captchaId: issuedId, captchaCode: 'K7M2' },
     }));
     assert.equal(replayCaptcha.status, 422);
 
     usedIds.clear();
     const okRes = await loginHandler(req('https://api.test/auth-login', {
-        method: 'POST', body: { identifier: '113214001', password: 'ValidPass123', captchaId: issuedId, captchaCode: 'k7m2' },
+        method: 'POST', body: { identifier: '100000001', password: 'ValidPass123', captchaId: issuedId, captchaCode: 'k7m2' },
     }));
     assert.equal(okRes.status, 200);
 
     usedIds.clear();
     const emailRejected = await loginHandler(req('https://api.test/auth-login', {
-        method: 'POST', body: { identifier: '113214001@student.classpro.local', password: 'ValidPass123', captchaId: issuedId, captchaCode: 'K7M2' },
+        method: 'POST', body: { identifier: '100000001@student.classpro.local', password: 'ValidPass123', captchaId: issuedId, captchaCode: 'K7M2' },
     }));
     assert.equal(emailRejected.status, 401);
 
     usedIds.clear();
     const badPass = await loginHandler(req('https://api.test/auth-login', {
-        method: 'POST', body: { identifier: '113214001', password: 'WrongPassword', captchaId: issuedId, captchaCode: 'K7M2' },
+        method: 'POST', body: { identifier: '100000001', password: 'WrongPassword', captchaId: issuedId, captchaCode: 'K7M2' },
     }));
     assert.equal(badPass.status, 401);
 });

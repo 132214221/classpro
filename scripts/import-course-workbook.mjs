@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 const require = createRequire(import.meta.url);
-const spreadsheet = require('../frontend/assets/vendor/spreadsheet-file-reader.min.js');
+const spreadsheet = require('../frontend/public/assets/vendor/spreadsheet-file-reader.min.js');
 import {
     DAYS_PER_WEEK,
     PERIODS_PER_DAY,
@@ -11,8 +11,8 @@ import {
     countBySemester,
     parseIndexRangeList,
     parseWorkbookWeeks,
-} from '../frontend/js/core/course-schema.mjs';
-import { createEmptyCatalogDocument, validateCatalogDocument } from '../frontend/js/core/catalog-validator.mjs';
+} from '../frontend/src/core/course-schema.mjs';
+import { createEmptyCatalogDocument, validateCatalogDocument } from '../frontend/src/core/catalog-validator.mjs';
 
 const COURSE_SHEET = '課程查詢';
 const REQUIRED_COLUMNS = Object.entries({

@@ -97,8 +97,8 @@ ALLOWED_ORIGINS=https://<你的GitHub帳號>.github.io,http://127.0.0.1:8765,htt
 node scripts/sync-courses-to-supabase.mjs ../課程查詢.xlsx
 
 # 2. 建立示範學生與管理員帳號（可自訂帳號、中文姓名與 8 碼以上強密碼）
-DEMO_STUDENT_EMAIL="113214001@student.classpro.local" \
-DEMO_STUDENT_ACCOUNT_ID="113214001" \
+DEMO_STUDENT_EMAIL="<學號>@student.classpro.local" \
+DEMO_STUDENT_ACCOUNT_ID="<學號>" \
 DEMO_STUDENT_FULL_NAME="示範學生" \
 DEMO_STUDENT_PASSWORD="<自訂學生密碼>" \
 DEMO_ADMIN_EMAIL="adm_classpro@admin.classpro.local" \
@@ -108,7 +108,7 @@ DEMO_ADMIN_PASSWORD="<自訂管理員強密碼>" \
 node scripts/create-demo-accounts.mjs
 
 # 3. 匯入學生 45 筆歷年修課紀錄範例（共 84 學分）
-STUDENT_ACCOUNT_ID="113214001" ADMIN_ACCOUNT_ID="adm_classpro" node scripts/seed-student-transcript.mjs
+STUDENT_ACCOUNT_ID="<學號>" ADMIN_ACCOUNT_ID="adm_classpro" node scripts/seed-student-transcript.mjs
 ```
 
 ### Windows PowerShell
@@ -117,8 +117,8 @@ STUDENT_ACCOUNT_ID="113214001" ADMIN_ACCOUNT_ID="adm_classpro" node scripts/seed
 node scripts/sync-courses-to-supabase.mjs ..\課程查詢.xlsx
 
 # 2. 建立示範學生與管理員帳號（可自訂帳號、中文姓名與 8 碼以上強密碼）
-$env:DEMO_STUDENT_EMAIL="113214001@student.classpro.local"
-$env:DEMO_STUDENT_ACCOUNT_ID="113214001"
+$env:DEMO_STUDENT_EMAIL="<學號>@student.classpro.local"
+$env:DEMO_STUDENT_ACCOUNT_ID="<學號>"
 $env:DEMO_STUDENT_FULL_NAME="示範學生"
 $env:DEMO_STUDENT_PASSWORD="<自訂學生密碼>"
 $env:DEMO_ADMIN_EMAIL="adm_classpro@admin.classpro.local"
@@ -128,7 +128,7 @@ $env:DEMO_ADMIN_PASSWORD="<自訂管理員強密碼>"
 node scripts/create-demo-accounts.mjs
 
 # 3. 匯入學生 45 筆歷年修課紀錄範例
-$env:STUDENT_ACCOUNT_ID="113214001"
+$env:STUDENT_ACCOUNT_ID="<學號>"
 $env:ADMIN_ACCOUNT_ID="adm_classpro"
 node scripts/seed-student-transcript.mjs
 ```
@@ -191,7 +191,7 @@ foreach ($fn in @("auth-login","courses","favorites","timetables","completed-cou
    npm test
    npm run preview
    ```
-   瀏覽器打開 `http://127.0.0.1:8765/`，輸入學號（如 `113214001`）或管理員帳號（如 `adm_classpro`）即可完整測試。
+   瀏覽器打開 `http://127.0.0.1:8765/`，輸入學號（如 `<學號>`）或管理員帳號（如 `adm_classpro`）即可完整測試。
 2. **推送至 GitHub**：
    在 GitHub 建立新的 Public Repository，於 `classpro/` 執行（`.gitignore` 會自動排除 `.env`、`node_modules/`、`dist/` 與 `*.xlsx`）：
    ```bash
