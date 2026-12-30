@@ -1,0 +1,45 @@
+name: Live Site ZAP Scan
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix-codeql]
+
+permissions:
+  contents: read
+
+env:
+  TARGET_URL: https://classpro-4j5.pages.dev/
+
+jobs:
+  zap-live:
+    name: OWASP ZAP Baseline (live site)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Scan the deployed site
+        run: |
+          mkdir -p zap && chmod 777 zap
+          docker run --rm -v "$PWD/zap:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t "$TARGET_URL" -j -J zap-report.json -r zap-report.html || true
+          test -s zap/zap-report.json
+      - name: Fail on Medium or higher
+        run: |
+          node -e '
+            const r = require("./zap/zap-report.json");
+            const alerts = (r.site || []).flatMap(s => s.alerts || []);
+            for (const a of alerts) console.log(a.riskdesc, "|", a.alert);
+            const bad = alerts.filter(a => Number(a.riskcode) >= 2);
+            console.log("ZAP Medium/High/Critical alerts:", bad.length);
+            if (bad.length > 0) process.exit(1);
+          '
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: zap-live-report
+          path: zap/
+      - name: Print the reports as base64
+        if: always()
+        run: |
+          echo "-----BEGIN REPORT-----"
+          tar czf - -C zap zap-report.json zap-report.html | base64 -w 160
+          echo "-----END REPORT-----"
