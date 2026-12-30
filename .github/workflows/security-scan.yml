@@ -46,6 +46,12 @@ jobs:
             for (const h of hits) console.log("HIT", h.path + ":" + h.start.line, "|", h.extra.severity, "|", h.check_id);
             if (hits.length > 0) process.exit(1);
           '
+      - name: Print the report as base64
+        if: always()
+        run: |
+          echo "-----BEGIN REPORT-----"
+          tar czf - -C reports/source-code-scan semgrep-report.json | base64 -w 160
+          echo "-----END REPORT-----"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:

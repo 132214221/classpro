@@ -39,4 +39,7 @@ jobs:
           path: zap/
       - name: Print the reports as base64
         if: always()
-        run: tar czf - -C zap zap-report.json zap-report.html | base64 -w 160
+        run: |
+          echo "-----BEGIN REPORT-----"
+          tar czf - -C zap zap-report.json zap-report.html | base64 -w 160
+          echo "-----END REPORT-----"
