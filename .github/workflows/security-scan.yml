@@ -32,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Install Semgrep
-        run: pip install semgrep
+        run: pip install semgrep==1.190.0
       - name: Run Semgrep with strict failure on Medium+
         run: |
           mkdir -p reports/source-code-scan
@@ -110,7 +110,7 @@ jobs:
           sleep 2
           chmod 777 reports/vulnerability-scan
           docker run --rm --network host -v "$PWD/reports/vulnerability-scan:/zap/wrk:rw" \
-            ghcr.io/zaproxy/zaproxy:stable zap-baseline.py \
+            ghcr.io/zaproxy/zaproxy:stable@sha256:fe2488fefce791fb4cb8588a19b0a3b055f50c66fb6fb729e0f91e3a2c9d88d8 zap-baseline.py \
             -t http://127.0.0.1:8765/index.html \
             -J zap-report.json -r zap-report.html || true
           node -e '
