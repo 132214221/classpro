@@ -54,7 +54,7 @@ jobs:
       - name: Setup Supabase CLI
         uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
         with:
-          version: latest
+          version: 3.8.0
 
       - name: Push database migrations & deploy Edge Functions
         env:
