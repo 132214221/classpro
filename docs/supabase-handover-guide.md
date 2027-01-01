@@ -1,4 +1,4 @@
-# 同學接手指南：免 AI 從零建置 Supabase 與上架 GitHub Pages
+# 同學接手指南：免 AI 從零建置 Supabase 與上架 Cloudflare Pages
 
 這份手冊專門給接手專題的同學使用，**不需要任何 AI 工具協助**，只要依序完成以下 8 個步驟，即可獨立建立全新的 **Supabase** 後端、匯入完整 32 欄課表與修課紀錄、部署 7 支 Edge Functions，並透過 GitHub Actions 上架到你自己的 **GitHub Pages**。
 
@@ -15,7 +15,7 @@
 5. [在本機設定 `.env` 環境變數](#五在本機設定-env-環境變數)
 6. [匯入完整課程目錄與學生歷年修課紀錄](#六匯入完整課程目錄與學生歷年修課紀錄)
 7. [產生最小權限 Access Token 並部署 7 支 Edge Functions](#七產生最小權限-access-token-並部署-7-支-edge-functions)
-8. [本機預覽與上架到 GitHub Pages](#八本機預覽與上架到-github-pages)
+8. [本機預覽與上架到 Cloudflare Pages](#八本機預覽與上架到-cloudflare-pages)
 9. [常見問題排查](#九常見問題排查)
 
 ---
@@ -67,7 +67,7 @@
 1. 點左側 **Authentication → Sign In / Providers** → 關閉 **Allow new users to sign up**（本系統僅允許管理員或腳本配發帳號）。
 2. 點 **Authentication → URL Configuration**：
    - **Site URL**：先填 `http://127.0.0.1:8765`
-   - **Redirect URLs**：加入 `http://127.0.0.1:8765/**` 與 `https://<你的GitHub帳號>.github.io/<repo名稱>/**`
+   - **Redirect URLs**：加入 `http://127.0.0.1:8765/**` 與 `https://<專案名>.pages.dev/**`
 3. 系統帳號將於第 6 步透過官方腳本安全建立（同時自動寫入 `profiles` 與 `account_id` 學號／管理員帳號）。
 
 ---
@@ -80,7 +80,7 @@ SUPABASE_URL=https://<你的PROJECT_REF>.supabase.co
 SUPABASE_PUBLISHABLE_KEY=<你的Publishable_Key>
 SUPABASE_SERVICE_ROLE_KEY=<你的Secret_Key>
 SUPABASE_PROJECT_REF=<你的PROJECT_REF>
-ALLOWED_ORIGINS=https://<你的GitHub帳號>.github.io,http://127.0.0.1:8765,http://localhost:8765
+ALLOWED_ORIGINS=https://<專案名>.pages.dev,http://127.0.0.1:8765,http://localhost:8765
 ```
 > [!WARNING]
 > `ALLOWED_ORIGINS` **只能填寫網域（origin）**，不可包含 `/classpro/` 子路徑或結尾 `/`，否則瀏覽器會發生 CORS 阻擋。
@@ -160,7 +160,7 @@ export SUPABASE_ACCESS_TOKEN="<你的Access_Token>"
 export SUPABASE_PROJECT_REF="<你的PROJECT_REF>"
 
 npx --yes supabase secrets set --workdir backend --remote="$SUPABASE_PROJECT_REF" --yes \
-  ALLOWED_ORIGINS="https://<你的GitHub帳號>.github.io,http://127.0.0.1:8765,http://localhost:8765"
+  ALLOWED_ORIGINS="https://<專案名>.pages.dev,http://127.0.0.1:8765,http://localhost:8765"
 
 for fn in auth-login courses favorites timetables completed-courses graduation-progress admin; do
   npx --yes supabase functions deploy "$fn" --workdir backend --remote="$SUPABASE_PROJECT_REF" --no-verify-jwt --yes
@@ -173,7 +173,7 @@ $env:SUPABASE_ACCESS_TOKEN="<你的Access_Token>"
 $env:SUPABASE_PROJECT_REF="<你的PROJECT_REF>"
 
 npx --yes supabase secrets set --workdir backend --remote="$env:SUPABASE_PROJECT_REF" --yes `
-  ALLOWED_ORIGINS="https://<你的GitHub帳號>.github.io,http://127.0.0.1:8765,http://localhost:8765"
+  ALLOWED_ORIGINS="https://<專案名>.pages.dev,http://127.0.0.1:8765,http://localhost:8765"
 
 foreach ($fn in @("auth-login","courses","favorites","timetables","completed-courses","graduation-progress","admin")) {
   npx --yes supabase functions deploy $fn --workdir backend --remote="$env:SUPABASE_PROJECT_REF" --no-verify-jwt --yes
@@ -182,7 +182,7 @@ foreach ($fn in @("auth-login","courses","favorites","timetables","completed-cou
 
 ---
 
-## 八、本機預覽與上架到 GitHub Pages
+## 八、本機預覽與上架到 Cloudflare Pages
 
 1. **本機測試與預覽**：
    ```bash
@@ -201,14 +201,14 @@ foreach ($fn in @("auth-login","courses","favorites","timetables","completed-cou
    git remote add origin https://github.com/<你的GitHub帳號>/<repo名稱>.git
    git push -u origin main
    ```
-3. **設定 GitHub Repository Variables 與 Pages**：
-   - **Settings → Secrets and variables → Actions → Variables → New repository variable**，新增這兩個公開變數：
+3. **連結 Cloudflare Pages**：
+   - Cloudflare → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**，選擇你的儲存庫。
+   - Build command：`npm run build:pages`；Build output directory：`dist`。
+   - Environment variables 新增兩個公開值：
      - `SUPABASE_URL`：`https://<你的PROJECT_REF>.supabase.co`
      - `SUPABASE_PUBLISHABLE_KEY`：你的 Publishable Key（`sb_publishable_...`）
-     *(已完成上方手動 SQL 與 Edge Functions 部署時，不須再填寫 `SUPABASE_PROJECT_REF`、`SUPABASE_ACCESS_TOKEN` 或 `SUPABASE_DB_PASSWORD`。)*
-   - **Settings → Pages → Build and deployment → Source**：選擇 **GitHub Actions**。
-4. **重新觸發工作流程與檢視成果**：
-   到 GitHub **Actions → Deploy Frontend & Backend → Run workflow**（或推送任意新 commit），等待綠燈完成後即可打開 `https://<你的GitHub帳號>.github.io/<repo名稱>/`！
+4. **加入後端允許清單並檢視成果**：
+   部署完成後取得 `https://<專案名>.pages.dev`，把它加進第 7 步的 `ALLOWED_ORIGINS` 後重新執行 `secrets set`，再打開網址確認可以登入。
 
 ---
 
@@ -216,7 +216,7 @@ foreach ($fn in @("auth-login","courses","favorites","timetables","completed-cou
 
 | 症狀 | 原因 | 解決方式 |
 |---|---|---|
-| 網頁顯示「系統連線參數尚未設定」 | GitHub Repo Variables 未設好 `SUPABASE_URL`／`SUPABASE_PUBLISHABLE_KEY`，或本機開到未建置的 `frontend/` | 補上兩個 GitHub Variables 後重跑 **Deploy Frontend & Backend**；本機請先跑 `npm run build:pages` 再跑 `npm run preview` |
-| 瀏覽器 Console 出現 `CORS` 錯誤 | `ALLOWED_ORIGINS` 多填了子路徑或斜線 | 確認 `ALLOWED_ORIGINS` 僅填 `https://<你的GitHub帳號>.github.io` 並重設 Edge Secret |
+| 網頁顯示「系統連線參數尚未設定」 | Cloudflare 環境變數未設好 `SUPABASE_URL`／`SUPABASE_PUBLISHABLE_KEY`，或本機開到未建置的 `frontend/` | 補上兩個 Cloudflare 環境變數後重新部署；本機請先跑 `npm run build:pages` 再跑 `npm run preview` |
+| 瀏覽器 Console 出現 `CORS` 錯誤 | `ALLOWED_ORIGINS` 多填了子路徑或斜線 | 確認 `ALLOWED_ORIGINS` 僅填 `https://<專案名>.pages.dev` 並重設 Edge Secret |
 | `supabase` CLI 權限不足 (403) | Access Token 少勾選權限 | 依 7.1 節確認已勾齊 8 項權限再重新產生 Token |
 | 找不到 `課程查詢.xlsx` | 檔案路徑與指令不符 | 確認 `課程查詢.xlsx` 放在 `classpro/` 外層（`../課程查詢.xlsx`）再執行匯入 |

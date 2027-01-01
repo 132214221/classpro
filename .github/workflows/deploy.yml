@@ -1,4 +1,4 @@
-name: Deploy Frontend & Backend
+name: Test, Build & Deploy Backend
 
 on:
   push:
@@ -7,11 +7,9 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages-deploy
+  group: backend-deploy
   cancel-in-progress: false
 
 jobs:
@@ -33,31 +31,15 @@ jobs:
       - name: Run unit and integration tests
         run: npm run test:unit && npm run test:integration
 
-      - name: Build GitHub Pages artifact (allowlist)
+      - name: Build frontend (allowlist)
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
           DEPLOY_ENV: production
         run: npm run build:pages
 
-      - name: Verify Pages artifact contains no secrets or raw xlsx
+      - name: Verify build output contains no secrets or raw xlsx
         run: npm run verify:pages
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
-        with:
-          path: dist
-
-  deploy-pages:
-    needs: build-and-verify
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
 
   deploy-supabase:
     needs: build-and-verify

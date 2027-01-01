@@ -34,7 +34,7 @@ Vue 3（Composition API、`<script setup>`）+ Vite。相依方向固定由上�
 ### Application Layer (`backend/supabase/functions/`)
 - 共用基礎模組位於 `_shared/`（`http.ts`、`validation.ts`、`auth.ts`、`rate-limit.ts`、`edge-runner.ts`、`supabase-adapter.ts` 支援 ES256/RS256 JWKS 本地驗簽、`graduation-calc.ts`、`conflict-check.ts`、`workbook-import.ts`）。
 - 7 支獨立部署之 Edge Functions：
-  1. `auth-login`：`GET /auth-login/captcha` 核發一次性 SVG 圖形驗證碼（雜湊寫入 `auth_captchas`），`POST /auth-login` 核銷驗證碼並僅接受 `account_id` 登入。
+  1. `auth-login`：`GET /auth-login/captcha` 核發一次性 PNG 圖形驗證碼（雜湊寫入 `auth_captchas`），`POST /auth-login` 核銷驗證碼並僅接受 `account_id` 登入。
   2. `courses`：需登入驗證之課程選項（含 `includeLatestBundle=1`）、單學期精簡快取包 (`/courses/bundle?compact=1`)、摘要快取包 (`detailsOnly=1`)、多條件查詢、單筆詳情與匯出資料源。
   3. `favorites`：透過 `requireStudent` 限制僅學生可管理個人收藏。
   4. `timetables`：透過 `requireStudent` 限制僅學生可管理個人課表、僅允許最新學期規劃、呼叫 `rpc_add_timetable_course` 交易式衝堂檢查、`PATCH /timetables/:id/courses/:courseId` 更新 `color_key`/`note` 及 `POST /timetables/import` 匯入分享課表。
