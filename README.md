@@ -81,7 +81,7 @@ sequenceDiagram
 
     FE->>EF: GET /auth-login/captcha
     EF->>DB: 儲存驗證碼雜湊與到期時間
-    EF-->>FE: captchaId、SVG 圖片
+    EF-->>FE: captchaId、PNG 圖片
     U->>FE: 輸入帳號、密碼、驗證碼
     FE->>EF: POST /auth-login
     EF->>DB: 核銷驗證碼（只能用一次）
@@ -192,7 +192,7 @@ npm run preview               # http://127.0.0.1:8765/
 npx --yes supabase db push --workdir backend --remote="<YOUR_PROJECT_REF>" --yes
 
 npx --yes supabase secrets set --yes --workdir backend --remote="<YOUR_PROJECT_REF>" \
-  ALLOWED_ORIGINS="https://<YOUR_GITHUB_USERNAME>.github.io,http://127.0.0.1:8765"
+  ALLOWED_ORIGINS="https://<專案名>.pages.dev,http://127.0.0.1:8765"
 
 for fn in auth-login courses favorites timetables completed-courses graduation-progress admin; do
   npx --yes supabase functions deploy "$fn" --yes --workdir backend --remote="<YOUR_PROJECT_REF>" --no-verify-jwt
@@ -207,20 +207,14 @@ done
 node scripts/create-demo-accounts.mjs    # 讀取 .env 的 DEMO_STUDENT_* / DEMO_ADMIN_*
 ```
 
-### 8.3 前端：GitHub Pages
-
-1. Repository → Settings → Secrets and variables → Actions → **Variables**：新增 `SUPABASE_URL`、`SUPABASE_PUBLISHABLE_KEY`。
-2. Settings → Pages → Source 選 **GitHub Actions**。
-3. 推送到 `main` 後，[deploy.yml](.github/workflows/deploy.yml) 依序執行測試、建置、檢查產物沒有金鑰與 `.xlsx`，再發佈。
-
-GitHub Pages 無法設定 HTTP 安全標頭，弱點掃描會出現中風險。需要通過掃描的正式網址請用 8.4。
-
-### 8.4 前端：Cloudflare Pages（可設定安全標頭）
+### 8.3 前端：Cloudflare Pages
 
 1. Cloudflare → Workers & Pages → Create → Pages → 連結本儲存庫。
 2. Build command：`npm run build:pages`；Build output directory：`dist`。
 3. 環境變數：`SUPABASE_URL`、`SUPABASE_PUBLISHABLE_KEY`。
 4. 把新網址加進 `ALLOWED_ORIGINS`（原有網址一起列出，結尾不加 `/`）。
+
+推送到 `main` 後 Cloudflare 會自動建置並發佈。本專案不使用 GitHub Pages，因為它無法設定 HTTP 安全標頭。
 
 [frontend/public/_headers](frontend/public/_headers) 會回傳 CSP（含 `frame-ancestors 'none'`）、HSTS、`X-Frame-Options`、`X-Content-Type-Options` 等標頭，並移除 `Access-Control-Allow-Origin: *`。
 
@@ -272,7 +266,7 @@ git push -u origin 分支名稱
 ## 12. 已知限制
 
 - 畢業學分進度僅供參考，未串接校務系統的正式審核與抵免流程。
-- GitHub Pages 版本缺少 HTTP 安全標頭（見 8.3）。
+- 登入驗證碼只保護網站的登入表單；直接呼叫 Supabase Auth API 不經過它，只受 Supabase 本身的頻率限制。
 - 課程資料含教師與修課人數等資訊，僅供登入後查詢。
 
 ## 13. 其他文件

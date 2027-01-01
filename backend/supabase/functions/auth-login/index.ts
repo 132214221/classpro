@@ -3,6 +3,7 @@ import { createEdgeHandler, extractSubPath, getEnv, serveIfDeno, getSupabaseKey 
 import { HttpError, jsonOk, readJsonBody } from '../_shared/http.ts';
 import { getServiceClient } from '../_shared/supabase-adapter.ts';
 import { assertNoUnknownKeys, escapeLikePattern, requireText, requireUuid } from '../_shared/validation.ts';
+import { CAPTCHA_ALPHABET, randomInt, renderCaptchaPngDataUrl } from './captcha-image.ts';
 
 export interface LoginResult {
     session: {
@@ -39,16 +40,8 @@ export interface AuthLoginService {
 
 const LOGIN_KEYS = new Set(['identifier', 'password', 'captchaId', 'captchaCode']);
 const ACCOUNT_ID_PATTERN = /^[A-Za-z0-9_.-]{4,32}$/u;
-const CAPTCHA_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const CAPTCHA_LENGTH = 4;
 const CAPTCHA_TTL_SECONDS = 300;
-const CAPTCHA_PALETTE = ['#075985', '#0e4d7a', '#144f96', '#00628f', '#1e3a5f'];
-
-function randomInt(maxExclusive: number): number {
-    const buf = new Uint32Array(1);
-    crypto.getRandomValues(buf);
-    return buf[0] % maxExclusive;
-}
 
 function generateCaptchaCode(): string {
     let out = '';
@@ -56,38 +49,6 @@ function generateCaptchaCode(): string {
         out += CAPTCHA_ALPHABET[randomInt(CAPTCHA_ALPHABET.length)];
     }
     return out;
-}
-
-export function renderCaptchaSvgDataUrl(code: string): string {
-    const width = 148;
-    const height = 46;
-    const lines: string[] = [];
-    for (let i = 0; i < 4; i++) {
-        const x1 = randomInt(20);
-        const y1 = 6 + randomInt(height - 12);
-        const cx = 45 + randomInt(58);
-        const cy = 4 + randomInt(height - 8);
-        const x2 = width - randomInt(20);
-        const y2 = 6 + randomInt(height - 12);
-        lines.push(`<path d="M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}" fill="none" stroke="#8cb6cc" stroke-width="1.3" opacity="0.75"/>`);
-    }
-    for (let i = 0; i < 16; i++) {
-        const cx = 6 + randomInt(width - 12);
-        const cy = 6 + randomInt(height - 12);
-        const r = (1 + randomInt(2)) * 0.7;
-        lines.push(`<circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="#7aa6bd" opacity="0.55"/>`);
-    }
-    const chars = [...code].map((ch, idx) => {
-        const x = 22 + idx * 30 + randomInt(7) - 3;
-        const y = 31 + randomInt(7) - 3;
-        const angle = randomInt(29) - 14;
-        const color = CAPTCHA_PALETTE[randomInt(CAPTCHA_PALETTE.length)];
-        return `<text x="${x}" y="${y}" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" fill="${color}" transform="rotate(${angle} ${x} ${y})">${ch}</text>`;
-    });
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`
-        + `<rect width="${width}" height="${height}" rx="3" fill="#f1f7fb" stroke="#c8cdd1"/>`
-        + `${lines.join('')}${chars.join('')}</svg>`;
-    return `data:image/svg+xml;base64,${btoa(svg)}`;
 }
 
 async function hashCaptchaCode(code: string): Promise<string> {
@@ -128,7 +89,7 @@ function createSupabaseAuthLoginService(): AuthLoginService {
 
             return {
                 captchaId: String(data.id),
-                imageDataUrl: renderCaptchaSvgDataUrl(code),
+                imageDataUrl: await renderCaptchaPngDataUrl(code),
                 expiresIn: CAPTCHA_TTL_SECONDS,
             };
         },

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import { renderCaptchaSvgDataUrl } from '../../backend/supabase/functions/auth-login/index.ts';
 import { createTimetableIcs } from '../../frontend/src/core/ics-export.mjs';
 import { courseTypeLabel, getLang, setLang, t } from '../../frontend/src/i18n/index.js';
 import { evaluateSemesterCreditLimit, resolveCourseBlockStyle } from '../../frontend/src/core/schedule-logic.mjs';
@@ -91,13 +90,7 @@ test('ICS 與 XLS 匯出支援課表個人筆記（XLS 保留 32 欄並新增課
     assert.equal(noteRows[1][3], "'=要點名");
 });
 
-test('renderCaptchaSvgDataUrl 產生安全 SVG Data URI 且 i18n 切換正常', () => {
-    const uri = renderCaptchaSvgDataUrl('A7K9');
-    assert.match(uri, /^data:image\/svg\+xml;base64,/u);
-    const svg = Buffer.from(uri.split(',')[1], 'base64').toString('utf8');
-    assert.match(svg, /<svg/u);
-    assert.doesNotMatch(svg, /<script/iu);
-
+test('i18n 語言切換正常', () => {
     const prev = getLang();
     setLang('en');
     assert.equal(getLang(), 'en');
